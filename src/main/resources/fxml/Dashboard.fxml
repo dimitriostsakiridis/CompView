@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+    compview — 01 · Dashboard
+    ========================================================================
+    Root      : ScrollPane -> VBox (fitToWidth, dynamic height)
+    Sections  : page header · KPI row · stock distribution + attention list
+                · recent movements + low-stock watchlist (SplitPane)
+    Rules     : no layoutX/layoutY, no inline styles, responsive containers
+                only (VBox / HBox / SplitPane / TableView / GridPane).
+    Styling   : css/styles.css (single design system, loaded below).
+    Loading   : FXMLLoader.load(getClass().getResource("/fxml/Dashboard.fxml"))
+    ========================================================================
+-->
+
+<?import java.lang.String?>
+<?import javafx.collections.FXCollections?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:id="scrDashboard"
+            fitToWidth="true"
+            hbarPolicy="NEVER"
+            vbarPolicy="AS_NEEDED"
+            styleClass="workspace-scroll"
+            stylesheets="@../css/styles.css">
+
+    <content>
+        <VBox fx:id="containerDashboard" styleClass="dashboard-root" spacing="20">
+
+            <!-- ============================================================
+                 PAGE HEADER — title, room filter, primary action
+                 ============================================================ -->
+            <HBox fx:id="pnlPageHeader" alignment="CENTER_LEFT" spacing="16">
+                <VBox spacing="6" HBox.hgrow="ALWAYS">
+                    <Label fx:id="lblPageTitle" text="Dashboard" styleClass="page-title"/>
+                    <Label fx:id="lblPageSubtitle"
+                           text="A clear view of your labs, stock, and pending activity."
+                           styleClass="page-subtitle"/>
+                </VBox>
+
+                <ComboBox fx:id="cmbRoomFilter"
+                          styleClass="filter-combo"
+                          prefWidth="132"
+                          promptText="All rooms">
+                    <items>
+                        <FXCollections fx:factory="observableArrayList">
+                            <String fx:value="All rooms"/>
+                            <String fx:value="E-201"/>
+                            <String fx:value="E-202"/>
+                            <String fx:value="E-203"/>
+                            <String fx:value="E-204"/>
+                            <String fx:value="E-205"/>
+                            <String fx:value="E-206"/>
+                        </FXCollections>
+                    </items>
+                </ComboBox>
+
+                <Button fx:id="btnNewRequest" text="+ New Request" styleClass="btn-primary"/>
+            </HBox>
+
+            <!-- ============================================================
+                 KPI ROW — four equal-width summary cards
+                 ============================================================ -->
+            <HBox fx:id="pnlKpiRow" spacing="16">
+
+                <VBox fx:id="pnlKpiComponents" styleClass="kpi-card" spacing="10"
+                      prefWidth="270" minWidth="180" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                    <Label text="Component types" styleClass="kpi-title"/>
+                    <HBox alignment="BOTTOM_LEFT" spacing="12">
+                        <Label fx:id="lblTotalComponents" text="1,284" styleClass="kpi-value" minWidth="82"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label text="Department-wide" styleClass="kpi-caption"
+                               minWidth="0"/>
+                    </HBox>
+                </VBox>
+
+                <VBox fx:id="pnlKpiUnits" styleClass="kpi-card" spacing="10"
+                      prefWidth="270" minWidth="180" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                    <Label text="Total units" styleClass="kpi-title"/>
+                    <HBox alignment="BOTTOM_LEFT" spacing="12">
+                        <Label fx:id="lblTotalUnits" text="68,432" styleClass="kpi-value" minWidth="96"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label text="Across 6 active labs" styleClass="kpi-caption"
+                               minWidth="0"/>
+                    </HBox>
+                </VBox>
+
+                <VBox fx:id="pnlKpiPending" styleClass="kpi-card" spacing="10"
+                      prefWidth="270" minWidth="180" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                    <Label text="Awaiting your review" styleClass="kpi-title"/>
+                    <HBox alignment="BOTTOM_LEFT" spacing="12">
+                        <Label fx:id="lblPendingRequests" text="8"
+                               styleClass="kpi-value, kpi-value-accent" minWidth="44"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label text="3 received today" styleClass="kpi-caption"
+                               minWidth="0"/>
+                    </HBox>
+                </VBox>
+
+                <VBox fx:id="pnlKpiLowStock" styleClass="kpi-card" spacing="10"
+                      prefWidth="270" minWidth="180" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                    <Label text="At-risk items · E-204" styleClass="kpi-title"/>
+                    <HBox alignment="BOTTOM_LEFT" spacing="12">
+                        <Label fx:id="lblLowStockCount" text="17"
+                               styleClass="kpi-value, kpi-value-warning" minWidth="44"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Label text="14 low stock · 3 out" styleClass="kpi-caption"
+                               minWidth="0"/>
+                    </HBox>
+                </VBox>
+
+            </HBox>
+
+            <!-- ============================================================
+                 MIDDLE ROW — stock distribution chart + attention list
+                 ============================================================ -->
+            <HBox fx:id="pnlMiddleRow" spacing="16">
+
+                <!-- Lab stock distribution ================================== -->
+                <VBox fx:id="pnlStockDistribution" styleClass="card" spacing="14"
+                      maxWidth="Infinity" HBox.hgrow="ALWAYS">
+
+                    <HBox alignment="TOP_LEFT" spacing="12">
+                        <VBox spacing="4" HBox.hgrow="ALWAYS">
+                            <Label text="Stock distribution" styleClass="card-title"/>
+                            <Label text="Total component units by laboratory"
+                                   styleClass="card-subtitle"/>
+                        </VBox>
+                        <Label fx:id="lblTotalLabs" text="6 active labs" styleClass="tag-muted"/>
+                    </HBox>
+
+                    <HBox fx:id="containerChartArea" styleClass="chart-area"
+                          spacing="12" minHeight="168">
+
+                        <!-- Y axis: 15k / 10k / 5k / 0.
+                             Row heights are fixed so the ticks stay glued to the
+                             117 px plot height (1 px = 129.2 units). -->
+                        <VBox alignment="BOTTOM_LEFT" maxHeight="Infinity">
+                            <GridPane fx:id="pnlChartYAxis" styleClass="chart-y-axis"
+                                      prefWidth="34" minWidth="34" maxWidth="34">
+                                <rowConstraints>
+                                    <RowConstraints minHeight="39" prefHeight="39" maxHeight="39"/>
+                                    <RowConstraints minHeight="39" prefHeight="39" maxHeight="39"/>
+                                    <RowConstraints minHeight="39" prefHeight="39" maxHeight="39"/>
+                                    <RowConstraints minHeight="16" prefHeight="16" maxHeight="16"/>
+                                </rowConstraints>
+                                <Label text="15k" styleClass="chart-axis-label"
+                                       GridPane.rowIndex="0" GridPane.valignment="TOP"/>
+                                <Label text="10k" styleClass="chart-axis-label"
+                                       GridPane.rowIndex="1" GridPane.valignment="TOP"/>
+                                <Label text="5k" styleClass="chart-axis-label"
+                                       GridPane.rowIndex="2" GridPane.valignment="TOP"/>
+                                <Label text="0" styleClass="chart-axis-label"
+                                       GridPane.rowIndex="3" GridPane.valignment="TOP"/>
+                            </GridPane>
+                            <Region prefHeight="6" minHeight="6"/>
+                        </VBox>
+
+                        <!-- Bars: one column per laboratory room -->
+                        <HBox fx:id="containerChartBars" spacing="14"
+                              alignment="BOTTOM_LEFT" HBox.hgrow="ALWAYS">
+
+                            <VBox styleClass="chart-column" spacing="6"
+                                  alignment="BOTTOM_CENTER"
+                                  maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                                <Label text="8400" styleClass="chart-value"/>
+                                <Region styleClass="chart-bar"
+                                        prefHeight="65" minWidth="20" prefWidth="54"
+                                        maxWidth="54"/>
+                                <Label text="E-201" styleClass="chart-bar-label"/>
+                            </VBox>
+
+                            <VBox styleClass="chart-column" spacing="6"
+                                  alignment="BOTTOM_CENTER"
+                                  maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                                <Label text="10320" styleClass="chart-value"/>
+                                <Region styleClass="chart-bar"
+                                        prefHeight="80" minWidth="20" prefWidth="54"
+                                        maxWidth="54"/>
+                                <Label text="E-202" styleClass="chart-bar-label"/>
+                            </VBox>
+
+                            <VBox styleClass="chart-column" spacing="6"
+                                  alignment="BOTTOM_CENTER"
+                                  maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                                <Label text="9670" styleClass="chart-value"/>
+                                <Region styleClass="chart-bar"
+                                        prefHeight="75" minWidth="20" prefWidth="54"
+                                        maxWidth="54"/>
+                                <Label text="E-203" styleClass="chart-bar-label"/>
+                            </VBox>
+
+                            <VBox styleClass="chart-column" spacing="6"
+                                  alignment="BOTTOM_CENTER"
+                                  maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                                <Label text="12486" styleClass="chart-value"/>
+                                <Region styleClass="chart-bar, chart-bar-active"
+                                        prefHeight="97" minWidth="20" prefWidth="54"
+                                        maxWidth="54"/>
+                                <Label text="E-204" styleClass="chart-bar-label"/>
+                            </VBox>
+
+                            <VBox styleClass="chart-column" spacing="6"
+                                  alignment="BOTTOM_CENTER"
+                                  maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                                <Label text="15116" styleClass="chart-value"/>
+                                <Region styleClass="chart-bar"
+                                        prefHeight="117" minWidth="20" prefWidth="54"
+                                        maxWidth="54"/>
+                                <Label text="E-205" styleClass="chart-bar-label"/>
+                            </VBox>
+
+                            <VBox styleClass="chart-column" spacing="6"
+                                  alignment="BOTTOM_CENTER"
+                                  maxWidth="Infinity" HBox.hgrow="ALWAYS">
+                                <Label text="12440" styleClass="chart-value"/>
+                                <Region styleClass="chart-bar"
+                                        prefHeight="96" minWidth="20" prefWidth="54"
+                                        maxWidth="54"/>
+                                <Label text="E-206" styleClass="chart-bar-label"/>
+                            </VBox>
+
+                        </HBox>
+                    </HBox>
+                </VBox>
+
+                <!-- Needs your attention ==================================== -->
+                <VBox fx:id="pnlNeedsAttention" styleClass="card" spacing="12"
+                      prefWidth="372" minWidth="330">
+
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <Label text="Needs your attention" styleClass="card-title"
+                               HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblPendingBadge" text="8 pending"
+                               styleClass="badge, badge-pending"/>
+                    </HBox>
+
+                    <VBox fx:id="containerAttentionList" spacing="0">
+
+                        <HBox styleClass="attention-row" alignment="CENTER_LEFT" spacing="12">
+                            <Label fx:id="lblReqId1" text="REQ-2048"
+                                   styleClass="attention-id" minWidth="84"/>
+                            <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                <Label fx:id="lblReqType1" text="Inter-Room Supply"
+                                       styleClass="attention-type"/>
+                                <Label fx:id="lblReqMeta1" text="Jonas Reed · E-206 → E-204"
+                                       styleClass="attention-meta"/>
+                            </VBox>
+                            <Button fx:id="btnOpenRequest1" text="›"
+                                    styleClass="btn-row-chevron"/>
+                        </HBox>
+
+                        <HBox styleClass="attention-row" alignment="CENTER_LEFT" spacing="12">
+                            <Label fx:id="lblReqId2" text="REQ-2043"
+                                   styleClass="attention-id" minWidth="84"/>
+                            <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                <Label fx:id="lblReqType2" text="Reservation"
+                                       styleClass="attention-type"/>
+                                <Label fx:id="lblReqMeta2" text="Maya Lewis · E-204"
+                                       styleClass="attention-meta"/>
+                            </VBox>
+                            <Button fx:id="btnOpenRequest2" text="›"
+                                    styleClass="btn-row-chevron"/>
+                        </HBox>
+
+                        <HBox styleClass="attention-row, attention-row-last"
+                              alignment="CENTER_LEFT" spacing="12">
+                            <Label fx:id="lblReqId3" text="REQ-2041"
+                                   styleClass="attention-id" minWidth="84"/>
+                            <VBox spacing="3" HBox.hgrow="ALWAYS">
+                                <Label fx:id="lblReqType3" text="Destruction"
+                                       styleClass="attention-type"/>
+                                <Label fx:id="lblReqMeta3" text="Sara Chen · E-204"
+                                       styleClass="attention-meta"/>
+                            </VBox>
+                            <Button fx:id="btnOpenRequest3" text="›"
+                                    styleClass="btn-row-chevron"/>
+                        </HBox>
+
+                    </VBox>
+
+                    <Button fx:id="btnReviewAllRequests"
+                            text="Review all incoming requests  →"
+                            styleClass="btn-link" maxWidth="Infinity"
+                            alignment="CENTER_LEFT"/>
+                </VBox>
+
+            </HBox>
+
+            <!-- ============================================================
+                 BOTTOM ROW — recent movements + low-stock watchlist
+                 The controller may call splitBottom.setDividerPositions(.62)
+                 to match the design mockup exactly.
+                 ============================================================ -->
+            <SplitPane fx:id="splitBottom" orientation="HORIZONTAL"
+                       prefHeight="300" minHeight="260">
+
+                <!-- Recent movements ======================================== -->
+                <VBox fx:id="pnlRecentMovements" styleClass="card" spacing="12">
+
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <Label text="Recent movements" styleClass="card-title"
+                               HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="btnViewAllMovements" text="View all  →"
+                                styleClass="btn-link"/>
+                    </HBox>
+
+                    <TableView fx:id="tblRecentMovements" styleClass="table-flat"
+                               VBox.vgrow="ALWAYS" minHeight="180">
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                        </columnResizePolicy>
+                        <columns>
+                            <TableColumn fx:id="colMovId" text="ID"
+                                         prefWidth="100" minWidth="72"/>
+                            <TableColumn fx:id="colMovType" text="ACTION"
+                                         prefWidth="140" minWidth="96"/>
+                            <TableColumn fx:id="colRoute" text="ROUTE"
+                                         prefWidth="180" minWidth="110"/>
+                            <TableColumn fx:id="colUnits" text="UNITS"
+                                         prefWidth="70" minWidth="52"/>
+                            <TableColumn fx:id="colMovStatusBadge" text="STATUS"
+                                         prefWidth="110" minWidth="84"/>
+                        </columns>
+                        <placeholder>
+                            <Label text="No stock movements recorded" styleClass="table-placeholder"/>
+                        </placeholder>
+                    </TableView>
+                </VBox>
+
+                <!-- Low-stock watchlist ===================================== -->
+                <VBox fx:id="pnlLowStockWatchlist" styleClass="card" spacing="12"
+                      minWidth="360">
+
+                    <HBox alignment="CENTER_LEFT" spacing="12">
+                        <Label text="Low-stock watchlist" styleClass="card-title"
+                               HBox.hgrow="ALWAYS"/>
+                        <Label fx:id="lblLowStockRoom" text="E-204" styleClass="tag-muted"/>
+                    </HBox>
+
+                    <TableView fx:id="tblLowStockWatchlist" styleClass="table-flat"
+                               VBox.vgrow="ALWAYS" minHeight="180">
+                        <columnResizePolicy>
+                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                        </columnResizePolicy>
+                        <columns>
+                            <TableColumn fx:id="colCode" text="CODE"
+                                         prefWidth="84" minWidth="58"/>
+                            <TableColumn fx:id="colName" text="COMPONENT"
+                                         prefWidth="150" minWidth="80"/>
+                            <TableColumn fx:id="colRoom" text="ROOM"
+                                         prefWidth="62" minWidth="50"/>
+                            <TableColumn fx:id="colQuantity" text="QTY"
+                                         prefWidth="58" minWidth="42"/>
+                            <TableColumn fx:id="colMinThreshold" text="MIN"
+                                         prefWidth="58" minWidth="40"/>
+                            <TableColumn fx:id="colStatusBadge" text="STATUS"
+                                         prefWidth="96" minWidth="68"/>
+                            <TableColumn fx:id="colAction" text="ACTION"
+                                         prefWidth="110" minWidth="76"/>
+                        </columns>
+                        <placeholder>
+                            <Label text="No low-stock items in this room" styleClass="table-placeholder"/>
+                        </placeholder>
+                    </TableView>
+
+                    <Button fx:id="btnOpenRoomInventory" text="Open room inventory  →"
+                            styleClass="btn-link" maxWidth="Infinity"
+                            alignment="CENTER_LEFT"/>
+                </VBox>
+
+            </SplitPane>
+
+        </VBox>
+    </content>
+</ScrollPane>

@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+    compview — 02 · Room inventory
+    ========================================================================
+    Root      : VBox (spacing 16, padding 24 — from .inventory-root)
+    Sections  : page header · KPI row · filter bar · inventory table card
+                (Table + pagination footer)
+    Rules     : no layoutX/layoutY, no inline styles, responsive containers
+                only (VBox / HBox / TableView / Region spacers).
+    Styling   : css/styles.css (section 16 holds the rules of this view).
+    Loading   : FXMLLoader.load(getClass().getResource("/fxml/RoomInventory.fxml"))
+    Data      : the Java controller (implemented later) binds
+                tblRoomInventory, fills the filter items and updates the
+                KPI labels / pagination.
+    ========================================================================
+-->
+
+<?import java.lang.String?>
+<?import javafx.collections.FXCollections?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="containerRoomInventory"
+      styleClass="inventory-root"
+      spacing="16"
+      stylesheets="@../css/styles.css">
+
+    <!-- ================================================================
+         PAGE HEADER — title, subtitle, export action
+         ================================================================ -->
+    <HBox fx:id="pnlPageHeader" alignment="CENTER_LEFT" spacing="16">
+        <VBox spacing="6" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblPageTitle" text="Room inventory" styleClass="page-title"/>
+            <Label fx:id="lblPageSubtitle"
+                   text="Track component availability and keep your lab ready."
+                   styleClass="page-subtitle"/>
+        </VBox>
+
+        <Button fx:id="btnExportCSV" text="↓  Export inventory" styleClass="btn-secondary"/>
+    </HBox>
+
+    <!-- ================================================================
+         KPI ROW — room-level stock summary
+         ================================================================ -->
+    <HBox fx:id="pnlKpiRow" spacing="16">
+
+        <VBox fx:id="pnlKpiTypes" styleClass="kpi-card" spacing="10"
+              prefWidth="270" minWidth="170" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+            <Label text="Component types" styleClass="kpi-title"/>
+            <HBox alignment="BOTTOM_LEFT" spacing="12">
+                <Label fx:id="lblComponentTypes" text="248"
+                       styleClass="kpi-value" minWidth="66"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Across 8 categories" styleClass="kpi-caption" minWidth="0"/>
+            </HBox>
+        </VBox>
+
+        <VBox fx:id="pnlKpiUnits" styleClass="kpi-card" spacing="10"
+              prefWidth="270" minWidth="170" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+            <Label text="Units in this room" styleClass="kpi-title"/>
+            <HBox alignment="BOTTOM_LEFT" spacing="12">
+                <Label fx:id="lblUnitsInRoom" text="12,486"
+                       styleClass="kpi-value" minWidth="96"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Available + reserved" styleClass="kpi-caption" minWidth="0"/>
+            </HBox>
+        </VBox>
+
+        <VBox fx:id="pnlKpiLow" styleClass="kpi-card" spacing="10"
+              prefWidth="270" minWidth="170" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+            <Label text="Low stock" styleClass="kpi-title"/>
+            <HBox alignment="BOTTOM_LEFT" spacing="12">
+                <Label fx:id="lblLowStockItems" text="14"
+                       styleClass="kpi-value, kpi-value-warning" minWidth="44"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Below minimum threshold" styleClass="kpi-caption" minWidth="0"/>
+            </HBox>
+        </VBox>
+
+        <VBox fx:id="pnlKpiOut" styleClass="kpi-card" spacing="10"
+              prefWidth="270" minWidth="170" maxWidth="Infinity" HBox.hgrow="ALWAYS">
+            <Label text="Out of stock" styleClass="kpi-title"/>
+            <HBox alignment="BOTTOM_LEFT" spacing="12">
+                <Label fx:id="lblOutOfStockItems" text="3"
+                       styleClass="kpi-value, kpi-value-danger" minWidth="44"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Supply request needed" styleClass="kpi-caption" minWidth="0"/>
+            </HBox>
+        </VBox>
+
+    </HBox>
+
+    <!-- ================================================================
+         FILTER BAR — room · category · search · low-stock switch
+         ================================================================ -->
+    <VBox fx:id="pnlFilterBar" styleClass="filter-bar" spacing="10">
+
+        <HBox fx:id="pnlFilterRow" alignment="BOTTOM_LEFT" spacing="16">
+
+            <VBox spacing="6">
+                <Label text="ROOM" styleClass="field-label"/>
+                <ComboBox fx:id="cmbSelectRoom"
+                          styleClass="filter-combo"
+                          prefWidth="240" minWidth="180"
+                          promptText="Select Lab Room"
+                          value="E-204">
+                    <items>
+                        <FXCollections fx:factory="observableArrayList">
+                            <String fx:value="E-201"/>
+                            <String fx:value="E-202"/>
+                            <String fx:value="E-203"/>
+                            <String fx:value="E-204"/>
+                            <String fx:value="E-205"/>
+                            <String fx:value="E-206"/>
+                        </FXCollections>
+                    </items>
+                </ComboBox>
+            </VBox>
+
+            <VBox spacing="6">
+                <Label text="CATEGORY" styleClass="field-label"/>
+                <ComboBox fx:id="cmbCategory"
+                          styleClass="filter-combo"
+                          prefWidth="180" minWidth="150"
+                          promptText="All Categories"
+                          value="All categories">
+                    <items>
+                        <FXCollections fx:factory="observableArrayList">
+                            <String fx:value="All categories"/>
+                            <String fx:value="Passive"/>
+                            <String fx:value="IC"/>
+                            <String fx:value="Board"/>
+                            <String fx:value="Discrete"/>
+                            <String fx:value="Connector"/>
+                        </FXCollections>
+                    </items>
+                </ComboBox>
+            </VBox>
+
+            <TextField fx:id="txtSearch"
+                       promptText="Search by component code or name"
+                       prefWidth="360" maxWidth="560" minWidth="200"
+                       HBox.hgrow="ALWAYS"/>
+
+            <CheckBox fx:id="chkLowStockOnly" text="Show Low Stock Only"/>
+
+            <Region HBox.hgrow="ALWAYS"/>
+        </HBox>
+
+        <HBox fx:id="pnlFilterMeta" alignment="CENTER_LEFT" spacing="12">
+            <Label fx:id="lblRoomResponsible"
+                   text="Room responsible: Dr. Elena Morris" styleClass="meta-text"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Stock includes active reservations" styleClass="meta-text"/>
+        </HBox>
+
+    </VBox>
+
+    <!-- ================================================================
+         INVENTORY TABLE + PAGINATION FOOTER
+         ================================================================ -->
+    <VBox fx:id="pnlInventoryTable" styleClass="table-card" spacing="0"
+          VBox.vgrow="ALWAYS">
+
+        <TableView fx:id="tblRoomInventory" styleClass="table-flat"
+                   VBox.vgrow="ALWAYS" minHeight="240">
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+            </columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="colCode" text="COMPONENT CODE"
+                             prefWidth="130" minWidth="110"/>
+                <TableColumn fx:id="colName" text="NAME"
+                             prefWidth="140" minWidth="110"/>
+                <TableColumn fx:id="colTechSpecs" text="TECHNICAL DESCRIPTION"
+                             prefWidth="250" minWidth="180"/>
+                <TableColumn fx:id="colCategory" text="CATEGORY"
+                             prefWidth="110" minWidth="90"/>
+                <TableColumn fx:id="colQuantity" text="QUANTITY"
+                             prefWidth="96" minWidth="82"/>
+                <TableColumn fx:id="colMinThreshold" text="MIN. THRESHOLD"
+                             prefWidth="110" minWidth="100"/>
+                <TableColumn fx:id="colStatus" text="STATUS"
+                             prefWidth="120" minWidth="100"/>
+                <TableColumn fx:id="colActions" text="QUICK ACTIONS"
+                             prefWidth="330" minWidth="300"/>
+            </columns>
+            <placeholder>
+                <Label text="No components match the current filters"
+                       styleClass="table-placeholder"/>
+            </placeholder>
+        </TableView>
+
+        <HBox fx:id="pnlPagination" styleClass="table-footer"
+              alignment="CENTER_LEFT" spacing="6">
+            <Label fx:id="lblShowingRange"
+                   text="Showing 1–8 of 248 components" styleClass="meta-text"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnPagerPrev" text="‹" styleClass="btn-pager"/>
+            <Button fx:id="btnPage1" text="1" styleClass="btn-pager, btn-pager-active"/>
+            <Button fx:id="btnPage2" text="2" styleClass="btn-pager"/>
+            <Label text="…" styleClass="pager-gap"/>
+            <Button fx:id="btnPageLast" text="31" styleClass="btn-pager"/>
+            <Button fx:id="btnPagerNext" text="›" styleClass="btn-pager"/>
+        </HBox>
+
+    </VBox>
+
+</VBox>

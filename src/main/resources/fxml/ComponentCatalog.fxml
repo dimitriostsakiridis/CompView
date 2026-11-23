@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+    compview — 03 · Component catalog
+    ========================================================================
+    Root      : VBox (spacing 16, padding 24 — from .catalog-root)
+    Sections  : page header · search & scope row · category chips ·
+                SplitPane 70 / 30  ->  [master table]  |  [detail drawer]
+    Rules     : no layoutX/layoutY, no inline styles, responsive containers
+                only (VBox / HBox / SplitPane / GridPane / TableView).
+    Styling   : css/styles.css (section 17 holds the rules of this view).
+    Loading   : FXMLLoader.load(getClass().getResource("/fxml/ComponentCatalog.fxml"))
+    Data      : the Java controller (implemented later) binds
+                tblComponentCatalog / tblStockByRoom, drives the selection that
+                fills the detail drawer and updates the counters.
+    ========================================================================
+-->
+
+<?import java.lang.String?>
+<?import javafx.collections.FXCollections?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="containerComponentCatalog"
+      styleClass="catalog-root"
+      spacing="16"
+      stylesheets="@../css/styles.css">
+
+    <!-- ================================================================
+         PAGE HEADER — title, subtitle, export action
+         ================================================================ -->
+    <HBox fx:id="pnlPageHeader" alignment="CENTER_LEFT" spacing="16">
+        <VBox spacing="6" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblPageTitle" text="Component catalog" styleClass="page-title"/>
+            <Label fx:id="lblPageSubtitle"
+                   text="The department's master library of electronic components."
+                   styleClass="page-subtitle"/>
+        </VBox>
+
+        <Button fx:id="btnExportCatalog" text="↓  Export catalog" styleClass="btn-secondary"/>
+    </HBox>
+
+    <!-- ================================================================
+         SEARCH & SCOPE ROW — free text · category · availability
+         ================================================================ -->
+    <HBox fx:id="pnlSearchRow" alignment="CENTER_LEFT" spacing="14">
+
+        <TextField fx:id="txtCatalogSearch"
+                   promptText="Search 1,284 components by code, name, or specification…"
+                   prefWidth="420" minWidth="220" maxWidth="Infinity"
+                   HBox.hgrow="ALWAYS"/>
+
+        <ComboBox fx:id="cmbCategoryFilter"
+                  styleClass="filter-combo"
+                  prefWidth="214" minWidth="170"
+                  promptText="Category: All"
+                  value="Category: All">
+            <items>
+                <FXCollections fx:factory="observableArrayList">
+                    <String fx:value="Category: All"/>
+                    <String fx:value="Category: Passive"/>
+                    <String fx:value="Category: ICs"/>
+                    <String fx:value="Category: Boards"/>
+                    <String fx:value="Category: Discrete"/>
+                    <String fx:value="Category: Connectors"/>
+                </FXCollections>
+            </items>
+        </ComboBox>
+
+        <ComboBox fx:id="cmbAvailability"
+                  styleClass="filter-combo"
+                  prefWidth="228" minWidth="170"
+                  promptText="Availability: All rooms"
+                  value="Availability: All rooms">
+            <items>
+                <FXCollections fx:factory="observableArrayList">
+                    <String fx:value="Availability: All rooms"/>
+                    <String fx:value="Availability: E-201"/>
+                    <String fx:value="Availability: E-202"/>
+                    <String fx:value="Availability: E-203"/>
+                    <String fx:value="Availability: E-204"/>
+                    <String fx:value="Availability: E-205"/>
+                    <String fx:value="Availability: E-206"/>
+                </FXCollections>
+            </items>
+        </ComboBox>
+
+    </HBox>
+
+    <!-- ================================================================
+         CATEGORY CHIPS + RECORD COUNTER
+         ================================================================ -->
+    <HBox fx:id="pnlFilterChips" alignment="CENTER_LEFT" spacing="8">
+
+        <Button fx:id="btnChipAll" text="All components" styleClass="chip, chip-active"/>
+        <Button fx:id="btnChipPassive" text="Passive" styleClass="chip"/>
+        <Button fx:id="btnChipICs" text="ICs" styleClass="chip"/>
+        <Button fx:id="btnChipBoards" text="Boards" styleClass="chip"/>
+        <Button fx:id="btnChipDiscrete" text="Discrete" styleClass="chip"/>
+        <Button fx:id="btnChipConnectors" text="Connectors" styleClass="chip"/>
+        <Button fx:id="btnChipMore" text="More  ▾" styleClass="chip"/>
+
+        <Region HBox.hgrow="ALWAYS"/>
+
+        <Label fx:id="lblMasterRecords" text="1,284 master records" styleClass="meta-text"/>
+    </HBox>
+
+    <!-- ================================================================
+         MASTER / DETAIL — 70 % component table | 30 % detail drawer
+         ================================================================ -->
+    <SplitPane fx:id="splitCatalog" orientation="HORIZONTAL"
+               dividerPositions="0.7" VBox.vgrow="ALWAYS">
+
+        <!-- Master table ============================================== -->
+        <VBox fx:id="pnlCatalogTable" styleClass="table-card" spacing="0"
+              minWidth="480">
+
+            <TableView fx:id="tblComponentCatalog"
+                       styleClass="table-flat, table-catalog"
+                       VBox.vgrow="ALWAYS" minHeight="260">
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                </columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="colCode" text="COMPONENT CODE"
+                                 prefWidth="130" minWidth="112"/>
+                    <TableColumn fx:id="colName" text="NAME"
+                                 prefWidth="130" minWidth="104"/>
+                    <TableColumn fx:id="colTechSpecs" text="TECHNICAL DESCRIPTION"
+                                 prefWidth="210" minWidth="150"/>
+                    <TableColumn fx:id="colCategory" text="CATEGORY"
+                                 prefWidth="100" minWidth="82"/>
+                    <TableColumn fx:id="colPackage" text="PACKAGE"
+                                 prefWidth="112" minWidth="88"/>
+                    <TableColumn fx:id="colLabsWithStock" text="IN LABS"
+                                 prefWidth="92" minWidth="72"/>
+                    <TableColumn fx:id="colTotalStock" text="TOTAL UNITS"
+                                 prefWidth="104" minWidth="88"/>
+                </columns>
+                <placeholder>
+                    <Label text="No components match the current filters"
+                           styleClass="table-placeholder"/>
+                </placeholder>
+            </TableView>
+
+            <HBox fx:id="pnlTableFooter" styleClass="table-footer"
+                  alignment="CENTER_LEFT" spacing="6">
+                <Label fx:id="lblShowingRange"
+                       text="Showing 1–8 of 1,284 components" styleClass="meta-text"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnPrevPage" text="‹  Previous" styleClass="btn-pager"/>
+                <Label fx:id="lblPageIndicator" text="1 / 161" styleClass="meta-text"/>
+                <Button fx:id="btnNextPage" text="Next  ›" styleClass="btn-pager"/>
+            </HBox>
+
+        </VBox>
+
+        <!-- Detail drawer ============================================= -->
+        <VBox fx:id="pnlComponentDetail" styleClass="detail-pane" spacing="12"
+              minWidth="300">
+
+            <VBox fx:id="pnlDetailHeader" spacing="5">
+                <Label text="COMPONENT DETAILS" styleClass="detail-eyebrow"/>
+
+                <Label fx:id="lblDetailName" text="Resistor 10kΩ"
+                       styleClass="detail-title" wrapText="true"/>
+
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label fx:id="lblDetailCode" text="RES-10K-025"
+                           styleClass="detail-code"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="lblDetailCategory" text="Passive" styleClass="tag-muted"/>
+                </HBox>
+
+                <!-- Read-only description box, sized for ~5 readable lines -->
+                <TextArea fx:id="txtDetailDescription"
+                          styleClass="text-area-readonly"
+                          text="10kΩ 1/4W ±5% axial resistor — through-hole, carbon film. General purpose biasing and pull-up / pull-down use across all lab benches."
+                          editable="false" wrapText="true"
+                          prefRowCount="5" prefHeight="100" minHeight="84"/>
+            </VBox>
+
+            <VBox fx:id="pnlSpecifications" styleClass="detail-section" spacing="6">
+                <Label text="Technical specifications" styleClass="section-title-sm"/>
+
+                <GridPane fx:id="grdSpecifications" hgap="12" vgap="7">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="56"/>
+                        <ColumnConstraints percentWidth="44"/>
+                    </columnConstraints>
+                    <children>
+                        <Label text="Resistance" styleClass="spec-key"
+                               GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                        <Label fx:id="lblSpecResistance" text="10kΩ" styleClass="spec-value"
+                               GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+
+                        <Label text="Rated power" styleClass="spec-key"
+                               GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                        <Label fx:id="lblSpecRatedPower" text="1/4 W" styleClass="spec-value"
+                               GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+
+                        <Label text="Tolerance" styleClass="spec-key"
+                               GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                        <Label fx:id="lblSpecTolerance" text="±5%" styleClass="spec-value"
+                               GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+
+                        <Label text="Package" styleClass="spec-key"
+                               GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+                        <Label fx:id="lblSpecPackage" text="Axial · through-hole"
+                               styleClass="spec-value" wrapText="true"
+                               GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                    </children>
+                </GridPane>
+
+                <Hyperlink fx:id="lnkDatasheet" text="View datasheet  →"
+                           styleClass="link-inline"/>
+            </VBox>
+
+            <VBox fx:id="pnlStockByRoom" styleClass="detail-section" spacing="8"
+                  VBox.vgrow="ALWAYS">
+
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label text="Stock by room" styleClass="section-title-sm"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="lblStockTotal" text="8,420 total" styleClass="stock-total"/>
+                </HBox>
+
+                <TableView fx:id="tblStockByRoom"
+                           styleClass="table-flat, stock-table"
+                           VBox.vgrow="ALWAYS" minHeight="96">
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN"/>
+                    </columnResizePolicy>
+                    <columns>
+                        <TableColumn fx:id="colRoomName" text="ROOM"
+                                     prefWidth="96" minWidth="76"/>
+                        <TableColumn fx:id="colQuantity" text="QTY"
+                                     prefWidth="92" minWidth="70"/>
+                        <TableColumn fx:id="colThreshold" text="MIN"
+                                     prefWidth="92" minWidth="70"/>
+                    </columns>
+                    <placeholder>
+                        <Label text="No stock recorded" styleClass="table-placeholder"/>
+                    </placeholder>
+                </TableView>
+
+            </VBox>
+
+            <Button fx:id="btnOpenInRoomInventory"
+                    text="Open in room inventory  →"
+                    styleClass="btn-secondary"
+                    maxWidth="Infinity"/>
+
+        </VBox>
+
+    </SplitPane>
+
+</VBox>

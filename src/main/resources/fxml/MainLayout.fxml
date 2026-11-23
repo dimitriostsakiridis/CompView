@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+    compview — App shell (MainLayout)
+    ========================================================================
+    Root      : BorderPane (1440 x 900 preferred, 1024 x 768 minimum)
+    Regions   : left   -> sidebar 240 px (brand · navigation · profile card)
+                center -> StackPane contentArea (views are swapped at runtime)
+    Controller: com.example.compview.controllers.MainLayoutController
+    Styling   : css/styles.css (section 23 holds the shell-only rules;
+                sections 1 and 2 hold the tokens and the base sidebar rules).
+    Loading   : FXMLLoader.load(getClass().getResource("/fxml/MainLayout.fxml"))
+    ========================================================================
+-->
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:id="rootLayout"
+            fx:controller="com.example.compview.controllers.MainLayoutController"
+            prefWidth="1440" prefHeight="900"
+            minWidth="1024" minHeight="768"
+            styleClass="app-shell"
+            stylesheets="@../css/styles.css">
+
+    <!-- ================================================================
+         LEFT — sidebar (fixed 240 px)
+         ================================================================ -->
+    <left>
+        <VBox fx:id="sidebar" styleClass="sidebar" spacing="6"
+              prefWidth="240" minWidth="240" maxWidth="240">
+
+            <!-- Brand -->
+            <VBox fx:id="pnlBrand" styleClass="sidebar-brand" spacing="4">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="C" styleClass="brand-mark"/>
+                    <Label fx:id="brandWordmark" text="compview"
+                           styleClass="brand-title"/>
+                </HBox>
+                <Label fx:id="brandSubtitle" text="ELECTRONICS DEPARTMENT"
+                       styleClass="brand-subtitle"/>
+            </VBox>
+
+            <!-- Navigation -->
+            <Label text="WORKSPACE" styleClass="sidebar-section"/>
+
+            <VBox fx:id="navMenu" styleClass="sidebar-nav" spacing="2">
+
+                <Button fx:id="btnNavDashboard" text="Dashboard"
+                        styleClass="nav-button, active" maxWidth="Infinity"
+                        onAction="#showDashboard"/>
+
+                <Button fx:id="btnNavRoomInventory" text="Room Inventory"
+                        styleClass="nav-button" maxWidth="Infinity"
+                        onAction="#showRoomInventory"/>
+
+                <Button fx:id="btnNavCatalog" text="Component Catalog"
+                        styleClass="nav-button" maxWidth="Infinity"
+                        onAction="#showComponentCatalog"/>
+
+                <Button fx:id="btnNavRequests" text="Requests &amp; Movements"
+                        styleClass="nav-button" maxWidth="Infinity"
+                        onAction="#showRequestsMovements"/>
+
+                <Button fx:id="btnNavSearch" text="Dynamic Search &amp; Reports"
+                        styleClass="nav-button" maxWidth="Infinity"
+                        onAction="#showDynamicSearch"/>
+
+                <Button fx:id="btnNavAuditLog" text="System Audit Log"
+                        styleClass="nav-button" maxWidth="Infinity"
+                        onAction="#showSystemAuditLog"/>
+
+            </VBox>
+
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <!-- Workspace summary -->
+            <VBox fx:id="pnlWorkspaceCard" styleClass="sidebar-workspace" spacing="3">
+                <Label fx:id="workspaceTitle" text="University workspace"
+                       styleClass="workspace-title"/>
+                <Label fx:id="workspaceSubtitle"
+                       text="6 labs · Academic year 2026-27"
+                       styleClass="workspace-subtitle"/>
+            </VBox>
+
+            <Button fx:id="btnHelp" text="Help &amp; documentation"
+                    styleClass="nav-button" maxWidth="Infinity"
+                    onAction="#showHelpDocumentation"/>
+
+            <!-- Signed-in user -->
+            <VBox fx:id="profileCard" styleClass="profile-card" spacing="8">
+                <Label fx:id="userNameLabel" text="Dr. Elena Morris"
+                       styleClass="profile-name"/>
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <Label fx:id="userRoleBadge" text="Lab Manager"
+                           styleClass="badge, badge-neutral"/>
+                    <Label fx:id="userRoomLabel" text="Room E-204"
+                           styleClass="profile-room"/>
+                </HBox>
+                <Button fx:id="logoutButton" text="Log out"
+                        styleClass="btn-logout" maxWidth="Infinity"
+                        onAction="#handleLogout"/>
+            </VBox>
+
+        </VBox>
+    </left>
+
+    <!-- ================================================================
+         CENTER — workspace container for the swapped-in views
+         ================================================================ -->
+    <center>
+        <StackPane fx:id="contentArea" styleClass="content-area"/>
+    </center>
+
+</BorderPane>
