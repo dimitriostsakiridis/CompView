@@ -90,9 +90,8 @@
                     <Label text="Recipient" styleClass="form-label"/>
                     <TextField fx:id="txtRecipient" editable="false"
                                styleClass="text-field-readonly"
-                               promptText="Auto-filled from target room"
-                               text="Dr. Elena Morris"/>
-                    <Label text="Auto-filled from the target room's responsible professor."
+                               promptText="Auto-filled from source room"/>
+                    <Label text="Auto-filled from the source room's responsible professor."
                            styleClass="field-hint" wrapText="true"/>
                 </VBox>
 

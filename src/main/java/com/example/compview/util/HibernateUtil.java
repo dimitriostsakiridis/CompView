@@ -9,14 +9,15 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Κεντρικό σημείο αρχικοποίησης του Hibernate ({@code SessionFactory}) και βοηθοί
- * συναλλαγών.
+ * Εδώ φτιάχνεται το SessionFactory και γίνονται οι συναλλαγές.
  *
- * <p>Το {@code SessionFactory} δημιουργείται μία φορά, lazily, από το
- * {@code hibernate.cfg.xml} του classpath και κλείνει σε shutdown hook.</p>
+ * <p>Το SessionFactory φτιάχνεται μία φορά (lazy) από το hibernate.cfg.xml και
+ * κλείνει σε shutdown hook. Τα credentials δεν είναι στο XML. Διαβάζονται από
+ * COMPVIEW_DB_URL/USER/PASSWORD (system properties ή environment variables) πριν
+ * το build.</p>
  *
- * <p>Όλες οι μέθοδοι μεταφράζουν τυχόν σφάλμα βάσης σε {@link AppException} μέσω του
- * {@link ErrorTranslator}, ώστε οι controllers να μην βλέπουν ποτέ raw εξαιρέσεις.</p>
+ * <p>Όλα τα σφάλματα βάσης περνάνε από το ErrorTranslator και γίνονται
+ * AppException, ώστε τα controllers να μη βλέπουν raw exceptions.</p>
  */
 public final class HibernateUtil {
 
@@ -28,6 +29,18 @@ public final class HibernateUtil {
             "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ";
 
     private static final Object LOCK = new Object();
+
+    /**
+     * Τα τρία credentials. Δεν είναι γραμμένα στο hibernate.cfg.xml. Το αρχείο
+     * έχει placeholders και τις τιμές τις βάζει η loadConfiguration().
+     */
+    private static final String URL_SETTING = "hibernate.connection.url";
+    private static final String USER_SETTING = "hibernate.connection.username";
+    private static final String PASSWORD_SETTING = "hibernate.connection.password";
+
+    private static final String URL_VARIABLE = "COMPVIEW_DB_URL";
+    private static final String USER_VARIABLE = "COMPVIEW_DB_USER";
+    private static final String PASSWORD_VARIABLE = "COMPVIEW_DB_PASSWORD";
 
     private static volatile SessionFactory sessionFactory;
     private static volatile String startupError;
@@ -47,7 +60,7 @@ public final class HibernateUtil {
         synchronized (LOCK) {
             if (sessionFactory == null) {
                 try {
-                    SessionFactory built = new Configuration().configure().buildSessionFactory();
+                    SessionFactory built = loadConfiguration().buildSessionFactory();
                     Runtime.getRuntime().addShutdownHook(
                             new Thread(HibernateUtil::shutdown, "compview-hibernate-shutdown"));
                     sessionFactory = built;
@@ -59,6 +72,50 @@ public final class HibernateUtil {
             }
             return sessionFactory;
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Στοιχεία σύνδεσης
+    // ------------------------------------------------------------------
+
+    /** Διαβάζει το cfg.xml και συμπληρώνει τα credentials. */
+    private static Configuration loadConfiguration() {
+        Configuration configuration = new Configuration().configure();
+
+        String url = resolveConnectionValue(URL_SETTING, URL_VARIABLE);
+        String user = resolveConnectionValue(USER_SETTING, USER_VARIABLE);
+        String password = resolveConnectionValue(PASSWORD_SETTING, PASSWORD_VARIABLE);
+        if (url == null || user == null || password == null) {
+            throw new AppException("Δεν έχουν ρυθμιστεί τα στοιχεία σύνδεσης με τη βάση δεδομένων. "
+                    + "Ορίστε τις μεταβλητές περιβάλλοντος " + URL_VARIABLE + ", " + USER_VARIABLE
+                    + " και " + PASSWORD_VARIABLE + " (ή τα αντίστοιχα system properties) "
+                    + "και ξεκινήστε ξανά την εφαρμογή.");
+        }
+
+        configuration.setProperty(URL_SETTING, url);
+        configuration.setProperty(USER_SETTING, user);
+        configuration.setProperty(PASSWORD_SETTING, password);
+        return configuration;
+    }
+
+    /**
+     * Ψάχνει την τιμή με σειρά: system property της Hibernate, system property με
+     * το όνομα της μεταβλητής, environment variable. Επιστρέφει null αν δεν βρει.
+     */
+    private static String resolveConnectionValue(String setting, String variable) {
+        return firstNonBlank(
+                System.getProperty(setting),
+                System.getProperty(variable),
+                System.getenv(variable));
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
     }
 
     /** {@code true} όταν το {@code SessionFactory} μπορεί να αρχικοποιηθεί. */

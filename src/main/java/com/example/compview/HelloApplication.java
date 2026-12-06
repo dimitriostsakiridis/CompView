@@ -29,7 +29,7 @@ public class HelloApplication extends Application {
         // οπότε ο controller ορίζεται προγραμματιστικά πριν το load().
         FXMLLoader fxmlLoader = new FXMLLoader(HelloApplication.class.getResource("/fxml/SignIn.fxml"));
         fxmlLoader.setController(new SignInController());
-        Scene scene = new Scene(fxmlLoader.load(), 1440, 900);
+        Scene scene = new Scene(fxmlLoader.load(), 1360, 768);
 
         var cssUrl = HelloApplication.class.getResource("/css/styles.css");
         if (cssUrl != null) {

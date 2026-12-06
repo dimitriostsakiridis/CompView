@@ -7,6 +7,7 @@ import com.example.compview.model.Component;
 import com.example.compview.model.Room;
 import com.example.compview.model.RoomInventory;
 import com.example.compview.model.RoomInventoryId;
+import com.example.compview.model.UserRole;
 import com.example.compview.util.AppException;
 import com.example.compview.util.HibernateUtil;
 import com.example.compview.util.Hql;
@@ -17,14 +18,13 @@ import org.hibernate.Session;
 import java.util.List;
 
 /**
- * Απόθεμα αιθουσών ({@code room_inventory}): δυναμική αναζήτηση, CRUD και οι
- * <b>ασφαλείς</b> μεταβολές ποσότητας.
+ * Απόθεμα αιθουσών: αναζήτηση, CRUD και ασφαλείς αλλαγές ποσότητας.
  *
- * <p><b>Concurrency:</b> η δέσμευση ({@link #reserve}) και η καταστροφή
- * ({@link #recordDestruction}) εκτελούνται σε συναλλαγή {@code REPEATABLE_READ} με
- * κλείδωμα της γραμμής ({@link LockModeType#PESSIMISTIC_WRITE}). Έτσι δύο ταυτόχρονοι
- * χρήστες δεν μπορούν να διαβάσουν την ίδια παρωχημένη ποσότητα και να γράψουν και
- * οι δύο «νέα» τιμή (lost update / double booking).</p>
+ * <p>Reserve και destruction γίνονται με REPEATABLE_READ και PESSIMISTIC_WRITE,
+ * ώστε δύο χρήστες να μη χάσουν update ή κάνουν double booking.</p>
+ *
+ * <p>Οι μέθοδοι που αλλάζουν απόθεμα επιτρέπονται μόνο σε ADMIN/LAB_MANAGER.
+ * Οι PROFESSOR βλέπουν το απόθεμα και κινούν ποσότητες μέσω αιτημάτων.</p>
  */
 public class InventoryService {
 
@@ -122,41 +122,46 @@ public class InventoryService {
         return inventory.getTotalQuantity();
     }
 
-    /**
-     * Διαθεσιμότητα πολλών εξαρτημάτων σε μία αίθουσα με <b>ένα</b> query
-     * (αποφεύγει N+1 όταν γεμίζει ο πίνακας γραμμών αίτησης).
-     */
+    /** Διαθεσιμότητα πολλών εξαρτημάτων με ένα query (όχι N+1). */
     public java.util.Map<Integer, Integer> availableFor(Integer roomId, List<Integer> componentIds) {
         if (roomId == null || componentIds == null || componentIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        return HibernateUtil.read(session -> readAvailability(session, roomId, componentIds));
+    }
+
+    /**
+     * Ίδια διαθεσιμότητα αλλά μέσα σε session που υπάρχει ήδη. Το χρησιμοποιεί το
+     * describeSourceStock για να μη ανοίγει δεύτερο session.
+     */
+    public static java.util.Map<Integer, Integer> readAvailability(Session session,
+                                                                  Integer roomId,
+                                                                  List<Integer> componentIds) {
+        if (session == null || roomId == null || componentIds == null || componentIds.isEmpty()) {
             return java.util.Map.of();
         }
         Hql where = new Hql("");
         where.and("r.roomId = :roomId", "roomId", roomId);
         where.and("c.componentId in :componentIds", "componentIds", componentIds);
 
-        return HibernateUtil.read(session -> {
-            List<Object[]> rows = Queries.rows(session,
-                    "select c.componentId, ri.totalQuantity "
-                            + "from RoomInventory ri join ri.room r join ri.component c where 1=1",
-                    where, null, null, null);
-            java.util.Map<Integer, Integer> available = new java.util.HashMap<>();
-            for (Object[] row : rows) {
-                available.put((Integer) row[0], Queries.asInt(row[1]));
-            }
-            return available;
-        });
+        List<Object[]> rows = Queries.rows(session,
+                "select c.componentId, ri.totalQuantity "
+                        + "from RoomInventory ri join ri.room r join ri.component c where 1=1",
+                where, null, null, null);
+        java.util.Map<Integer, Integer> available = new java.util.HashMap<>();
+        for (Object[] row : rows) {
+            available.put((Integer) row[0], Queries.asInt(row[1]));
+        }
+        return available;
     }
 
     // ------------------------------------------------------------------
-    // Locked stock mutations (REPEATABLE_READ + PESSIMISTIC_WRITE)
+    // Αλλαγές αποθέματος με κλείδωμα (REPEATABLE_READ + PESSIMISTIC_WRITE)
     // ------------------------------------------------------------------
 
     /**
-     * Κλειδώνει μία γραμμή {@code room_inventory} με {@code SELECT ... FOR UPDATE}.
-     *
-     * <p>Χρησιμοποιεί {@code session.find(..., PESSIMISTIC_WRITE)} ώστε η εντολή
-     * κλειδώματος να αφορά μόνο τη γραμμή του αποθέματος (χωρίς joins σε άλλους
-     * πίνακες) και να μην μπλοκάρει άσκοπα τις αίθουσες/εξαρτήματα.</p>
+     * Κλειδώνει τη γραμμή του room_inventory με SELECT ... FOR UPDATE.
+     * Χρησιμοποιεί find με PESSIMISTIC_WRITE για να κλειδώσει μόνο αυτή τη γραμμή.
      */
     public static RoomInventory lockInventory(Session session, int roomId, int componentId) {
         RoomInventory inventory = session.find(RoomInventory.class,
@@ -172,10 +177,11 @@ public class InventoryService {
      * Δεσμεύει μονάδες από το απόθεμα μίας αίθουσας και επιστρέφει το νέο υπόλοιπο.
      *
      * <p>Ολόκληρη η ανάγνωση-έλεγχος-εγγραφή γίνεται μέσα στην ίδια συναλλαγή με
-     * κλειδωμένη γραμμή· αν το απόθεμα δεν επαρκεί γίνεται rollback και δεν αλλάζει
+     * κλειδωμένη γραμμή. Αν το απόθεμα δεν επαρκεί γίνεται rollback και δεν αλλάζει
      * τίποτα.</p>
      */
     public int reserve(int roomId, int componentId, int units) {
+        requireStockManager("δεσμεύσετε απόθεμα");
         requirePositive(units);
         return HibernateUtil.withRepeatableRead(session -> {
             RoomInventory inventory = lockInventory(session, roomId, componentId);
@@ -192,6 +198,7 @@ public class InventoryService {
 
     /** Καταγράφει καταστροφή μονάδων (ίδιο κλείδωμα/isolation με τη δέσμευση). */
     public int recordDestruction(int roomId, int componentId, int units) {
+        requireStockManager("καταγράψετε καταστροφή αποθέματος");
         requirePositive(units);
         return HibernateUtil.withRepeatableRead(session -> {
             RoomInventory inventory = lockInventory(session, roomId, componentId);
@@ -246,6 +253,7 @@ public class InventoryService {
     // ------------------------------------------------------------------
 
     public void create(int roomId, int componentId, int totalQuantity, int minThreshold) {
+        requireStockManager("δημιουργήσετε καταχώριση αποθέματος");
         requireNonNegative(totalQuantity, "Η ποσότητα δεν μπορεί να είναι αρνητική.");
         requireNonNegative(minThreshold, "Το όριο δεν μπορεί να είναι αρνητικό.");
 
@@ -270,6 +278,7 @@ public class InventoryService {
     }
 
     public void update(int roomId, int componentId, int totalQuantity, int minThreshold) {
+        requireStockManager("επεξεργαστείτε καταχώριση αποθέματος");
         requireNonNegative(totalQuantity, "Η ποσότητα δεν μπορεί να είναι αρνητική.");
         requireNonNegative(minThreshold, "Το όριο δεν μπορεί να είναι αρνητικό.");
 
@@ -286,6 +295,7 @@ public class InventoryService {
     }
 
     public void delete(int roomId, int componentId) {
+        requireStockManager("διαγράψετε καταχώριση αποθέματος");
         HibernateUtil.runWrite(session -> {
             RoomInventory inventory = session.find(RoomInventory.class,
                     new RoomInventoryId(roomId, componentId));
@@ -316,6 +326,14 @@ public class InventoryService {
         if (value <= 0) {
             throw new AppException("Η ποσότητα πρέπει να είναι θετική.");
         }
+    }
+
+    /**
+     * Έλεγχος για αλλαγές αποθέματος: μόνο ADMIN ή LAB_MANAGER. Πετάει
+     * AppException πριν ανοίξει συναλλαγή.
+     */
+    private static void requireStockManager(String action) {
+        SessionContext.requireAnyRole(action, UserRole.ADMIN, UserRole.LAB_MANAGER);
     }
 
     private static void requireNonNegative(int value, String message) {

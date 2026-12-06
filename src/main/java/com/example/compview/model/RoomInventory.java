@@ -12,14 +12,9 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 
 /**
- * Table {@code room_inventory(room_id, component_id, total_quantity,
- * min_threshold)}.
- * Composite primary key: (room_id, component_id).
- *
- * <p>Οι συσχετίσεις {@code room}/{@code component} είναι {@code LAZY} ώστε το
- * κλείδωμα {@code PESSIMISTIC_WRITE} (βλ. {@code InventoryService}) να παράγει
- * {@code SELECT ... FOR UPDATE} μόνο στη γραμμή του αποθέματος, χωρίς joins. Τα
- * queries των views κάνουν ρητά {@code join fetch}.</p>
+ * Πίνακας room_inventory: απόθεμα ανά αίθουσα και εξάρτημα.
+ * Room/component είναι LAZY ώστε το PESSIMISTIC_WRITE να κλειδώνει μόνο τη γραμμή
+ * του αποθέματος. Τα queries των views κάνουν join fetch.
  */
 @Entity
 @Table(name = "room_inventory")
@@ -52,9 +47,7 @@ public class RoomInventory implements Serializable {
     public RoomInventory(Room room, Component component) {
         this.room = room;
         this.component = component;
-        this.id = new RoomInventoryId(
-                room != null ? room.getRoomId() : null,
-                component != null ? component.getComponentId() : null);
+        syncId();
     }
 
     public RoomInventoryId getId() {
@@ -71,6 +64,7 @@ public class RoomInventory implements Serializable {
 
     public void setRoom(Room room) {
         this.room = room;
+        syncId();
     }
 
     public Component getComponent() {
@@ -79,6 +73,22 @@ public class RoomInventory implements Serializable {
 
     public void setComponent(Component component) {
         this.component = component;
+        syncId();
+    }
+
+    /**
+     * Συγχρονίζει το RoomInventoryId με room/component πριν από persist/merge.
+     * Το id υπάρχει πάντα ως αντικείμενο, γιατί το Hibernate το συμπληρώνει μόνο του.
+     */
+    void syncId() {
+        Integer roomId = room == null ? null : room.getRoomId();
+        Integer componentId = component == null ? null : component.getComponentId();
+        if (id == null) {
+            id = new RoomInventoryId(roomId, componentId);
+        } else {
+            id.setRoomId(roomId);
+            id.setComponentId(componentId);
+        }
     }
 
     public Integer getTotalQuantity() {

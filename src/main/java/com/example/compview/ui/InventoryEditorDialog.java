@@ -25,7 +25,7 @@ import java.util.Optional;
  * (ποσότητα + όριο ειδοποίησης), κατασκευασμένη σε Java ώστε το
  * {@code RoomInventory.fxml} να μείνει αναλλοίωτο.
  *
- * <p>Ο διάλογος δεν γράφει στη βάση· επιστρέφει {@link InventoryForm} και ο
+ * <p>Ο διάλογος δεν γράφει στη βάση. Επιστρέφει {@link InventoryForm} και ο
  * controller καλεί {@code InventoryService#create} ή {@code #update}.</p>
  */
 public final class InventoryEditorDialog {
@@ -38,7 +38,7 @@ public final class InventoryEditorDialog {
     }
 
     /**
-     * @param existing {@code null} για νέα καταχώριση· σε επεξεργασία η αίθουσα και το
+     * @param existing {@code null} για νέα καταχώριση. Σε επεξεργασία η αίθουσα και το
      *                 εξάρτημα είναι κλειδωμένα (αποτελούν το composite PK)
      */
     public static Optional<InventoryForm> show(Window owner, List<Room> rooms,

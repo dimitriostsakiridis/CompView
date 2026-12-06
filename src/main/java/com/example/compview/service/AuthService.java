@@ -9,31 +9,31 @@ import com.example.compview.util.Hql;
 import com.example.compview.util.Labels;
 import com.example.compview.util.PasswordHasher;
 import com.example.compview.util.Queries;
+import org.hibernate.Session;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Logger;
 
 /**
- * Authentication & session context.
- *
- * <p>Ο έλεγχος γίνεται αποκλειστικά με HQL πάνω στο {@link AppUser}: αναζήτηση με
- * {@code lower(u.username) = :username}, επαλήθευση hash και έλεγχος ρόλου
- * ({@code PROFESSOR}, {@code LAB_MANAGER}, {@code ADMIN}).</p>
+ * Login και SessionContext.
+ * Ο χρήστης ψάχνεται με lower(username) = :username, ελέγχεται το hash και μετά
+ * ο ρόλος (PROFESSOR / LAB_MANAGER / ADMIN).
  */
 public class AuthService {
+
+    private static final Logger LOG = Logger.getLogger("com.example.compview.auth");
 
     private final RoomService roomService = new RoomService();
 
     /**
-     * Συνδέει τον χρήστη και ενημερώνει το {@link SessionContext}.
+     * Κάνει login και ενημερώνει το SessionContext.
      *
-     * <p>Αν το {@code password_hash} είναι ακόμη placeholder των seed δεδομένων, το
-     * πρώτο επιτυχές login το αντικαθιστά με {@code {sha256}} hash του κωδικού που
-     * δόθηκε (ενεργοποίηση λογαριασμού), ώστε η εφαρμογή να είναι usable χωρίς
-     * χειροκίνητη SQL. Αν υπάρχει πραγματικό bcrypt/SHA-256 hash, γίνεται κανονική
-     * επαλήθευση.</p>
+     * <p>Αν το password_hash είναι ακόμα placeholder (seed), το πρώτο σωστό login
+     * το αντικαθιστά με SHA-256. Γι' αυτό η διαδικασία γίνεται σε write συναλλαγή:
+     * ή γίνονται και τα δύο (έλεγχος + ενημέρωση hash) ή κανένα.</p>
      *
-     * @param expectedRole ο ρόλος που επέλεξε ο χρήστης στο SignIn (ή {@code null})
+     * @param expectedRole ο ρόλος που διάλεξε ο χρήστης στο SignIn (ή null)
      */
     public AppUser login(String username, String password, UserRole expectedRole) {
         if (username == null || username.isBlank()) {
@@ -46,29 +46,8 @@ public class AuthService {
         String normalizedUsername = username.strip().toLowerCase(Locale.ROOT);
 
         AppUser user = HibernateUtil.write(session -> {
-            List<AppUser> users = session.createQuery(
-                            "select u from AppUser u left join fetch u.department "
-                                    + "where lower(u.username) = :username",
-                            AppUser.class)
-                    .setParameter("username", normalizedUsername)
-                    .setMaxResults(1)
-                    .getResultList();
-            if (users.isEmpty()) {
-                throw new AppException("Λανθασμένο όνομα χρήστη ή κωδικός πρόσβασης.");
-            }
-            AppUser candidate = users.get(0);
-
-            if (PasswordHasher.isPlaceholder(candidate.getPasswordHash())) {
-                if (password.length() < 4) {
-                    throw new AppException("Ο κωδικός πρέπει να έχει τουλάχιστον 4 χαρακτήρες.");
-                }
-                candidate.setPasswordHash(PasswordHasher.hash(password));
-                System.out.println("[AuthService] Ενεργοποίηση λογαριασμού '" + candidate.getUsername()
-                        + "': placeholder hash → SHA-256.");
-            } else if (!PasswordHasher.matches(password, candidate.getPasswordHash())) {
-                throw new AppException("Λανθασμένο όνομα χρήστη ή κωδικός πρόσβασης.");
-            }
-
+            AppUser candidate = findForLogin(session, normalizedUsername);
+            verifyPassword(candidate, password);
             if (expectedRole != null && candidate.getRole() != expectedRole) {
                 throw new AppException("Ο λογαριασμός '" + candidate.getUsername() + "' έχει ρόλο "
                         + Labels.role(candidate.getRole()) + ", όχι "
@@ -80,6 +59,43 @@ public class AuthService {
         Room responsibleRoom = roomService.findResponsibleRoom(user.getUserId());
         SessionContext.signIn(user, responsibleRoom);
         return user;
+    }
+
+    /**
+     * Βρίσκει τον χρήστη με case-insensitive username. Ίδιο μήνυμα για άγνωστο
+     * χρήστη και λάθος κωδικό, ώστε να μη φαίνεται ποια usernames υπάρχουν.
+     */
+    private static AppUser findForLogin(Session session, String normalizedUsername) {
+        List<AppUser> users = session.createQuery(
+                        "select u from AppUser u left join fetch u.department "
+                                + "where lower(u.username) = :username",
+                        AppUser.class)
+                .setParameter("username", normalizedUsername)
+                .setMaxResults(1)
+                .getResultList();
+        if (users.isEmpty()) {
+            throw new AppException("Λανθασμένο όνομα χρήστη ή κωδικός πρόσβασης.");
+        }
+        return users.get(0);
+    }
+
+    /**
+     * Ελέγχει τον κωδικό. Αν το hash είναι placeholder, γράφει SHA-256 στην
+     * managed οντότητα. Η αλλαγή γίνεται commit μαζί με το υπόλοιπο login.
+     */
+    private static void verifyPassword(AppUser candidate, String rawPassword) {
+        if (PasswordHasher.isPlaceholder(candidate.getPasswordHash())) {
+            if (rawPassword.length() < 4) {
+                throw new AppException("Ο κωδικός πρέπει να έχει τουλάχιστον 4 χαρακτήρες.");
+            }
+            candidate.setPasswordHash(PasswordHasher.hash(rawPassword));
+            LOG.info("Ενεργοποίηση λογαριασμού '" + candidate.getUsername()
+                    + "': placeholder hash αντικαταστάθηκε με SHA-256.");
+            return;
+        }
+        if (!PasswordHasher.matches(rawPassword, candidate.getPasswordHash())) {
+            throw new AppException("Λανθασμένο όνομα χρήστη ή κωδικός πρόσβασης.");
+        }
     }
 
     public void logout() {

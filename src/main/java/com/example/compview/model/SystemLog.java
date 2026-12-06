@@ -2,6 +2,7 @@ package com.example.compview.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -13,10 +14,9 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * Table {@code system_log(log_id, report_id, actor_user_id,
- * responsible_user_id, action_type, old_status, new_status, details,
- * logged_at)} — append-only audit trail.
- * Rows are written by the {@code trg_audit_report_request} trigger.
+ * Πίνακας system_log: το audit trail. Τις εγγραφές τις γράφει ο trigger
+ * trg_audit_report_request.
+ * report/actor/responsible είναι LAZY και φορτώνονται με join fetch στη λίστα.
  */
 @Entity
 @Table(name = "system_log")
@@ -29,15 +29,15 @@ public class SystemLog implements Serializable {
     @Column(name = "log_id")
     private Integer logId;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "report_id")
     private ReportRequest report;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "actor_user_id")
     private AppUser actor;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "responsible_user_id")
     private AppUser responsible;
 

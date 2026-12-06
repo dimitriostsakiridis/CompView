@@ -3,6 +3,7 @@ package com.example.compview.service;
 import com.example.compview.model.AppUser;
 import com.example.compview.model.Room;
 import com.example.compview.model.UserRole;
+import com.example.compview.util.AppException;
 import com.example.compview.util.Labels;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -68,6 +69,40 @@ public final class SessionContext {
 
     public static boolean isProfessor() {
         return hasRole(UserRole.PROFESSOR);
+    }
+
+    /**
+     * Ελέγχει αν ο συνδεδεμένος χρήστης έχει έναν από τους επιτρεπόμενους ρόλους.
+     * Το καλούμε από το service layer πριν αγγίξουμε τη βάση, γιατί ο έλεγχος
+     * μόνο στο UI δεν αρκεί. Αν δεν επιτρέπεται, πετάει AppException με φιλικό μήνυμα.
+     *
+     * @param action π.χ. «εγκρίνετε αιτήματα»
+     * @param allowedRoles οι ρόλοι που επιτρέπονται
+     */
+    public static void requireAnyRole(String action, UserRole... allowedRoles) {
+        UserRole role = getRole();
+        if (role == null) {
+            throw new AppException("Δεν υπάρχει ενεργός χρήστης. Συνδεθείτε ξανά για να "
+                    + action + ".");
+        }
+        for (UserRole allowed : allowedRoles) {
+            if (role == allowed) {
+                return;
+            }
+        }
+        throw new AppException("Δεν έχετε δικαίωμα να " + action + ". Απαιτούμενος ρόλος: "
+                + joinRoles(allowedRoles) + ".");
+    }
+
+    private static String joinRoles(UserRole... roles) {
+        StringBuilder text = new StringBuilder();
+        for (UserRole role : roles) {
+            if (text.length() > 0) {
+                text.append(" ή ");
+            }
+            text.append(Labels.role(role));
+        }
+        return text.toString();
     }
 
     /** Η αίθουσα του υπεύθυνου εργαστηρίου (ή {@code null} για άλλους ρόλους). */

@@ -2,6 +2,7 @@ package com.example.compview.controllers;
 
 import com.example.compview.dto.Page;
 import com.example.compview.dto.RequestFilter;
+import com.example.compview.dto.RequestTabCounts;
 import com.example.compview.model.ReportRequest;
 import com.example.compview.model.RequestItem;
 import com.example.compview.model.RequestStatus;
@@ -252,12 +253,16 @@ public class RequestsMovementsController implements PayloadAware {
 
     private void reload() {
         RequestStatus status = selectedStatus();
+        // Ο καθηγητής βλέπει μόνο τις αιτήσεις της αίθουσας του στο All.
+        Integer roomScope = activeTab == Tab.ALL && SessionContext.isProfessor()
+                ? SessionContext.getRoomId() : null;
         RequestFilter filter = new RequestFilter(
                 activeTab == Tab.SENT ? SessionContext.getUserId() : null,
                 activeTab == Tab.INCOMING ? SessionContext.getUserId() : null,
                 activeTab == Tab.SHORTAGE,
                 status,
                 null,
+                roomScope,
                 pageIndex,
                 PAGE_SIZE);
         try {
@@ -274,6 +279,8 @@ public class RequestsMovementsController implements PayloadAware {
             setText(lblShowingRange, page.rangeLabel());
             setText(lblPageIndicator, "Σελίδα " + (page.pageIndex() + 1) + " / " + page.totalPages());
             setText(lblScopePeriod, describeScope());
+            // Τα νούμερα των tabs ξαναϋπολογίζονται μαζί με τη λίστα.
+            refreshTabCounts();
             if (btnPrevPage != null) {
                 btnPrevPage.setDisable(!page.hasPrevious());
             }
@@ -288,13 +295,14 @@ public class RequestsMovementsController implements PayloadAware {
     private void showDetail(ReportRequest request) {
         selectedRequest = request;
         boolean hasSelection = request != null;
+        boolean reviewAllowed = hasSelection && canReview(request);
         if (btnApprove != null) {
             btnApprove.setDisable(!hasSelection || request.getStatus() != RequestStatus.PENDING
-                    || !canReview());
+                    || !reviewAllowed);
         }
         if (btnReject != null) {
             btnReject.setDisable(!hasSelection || request.getStatus() != RequestStatus.PENDING
-                    || !canReview());
+                    || !reviewAllowed);
         }
         if (!hasSelection) {
             clearDetail();
@@ -425,8 +433,9 @@ public class RequestsMovementsController implements PayloadAware {
             FxDialogs.info("Απόρριψη", "Επιλέξτε αίτηση.");
             return;
         }
-        if (!canReview()) {
-            FxDialogs.warn("Απόρριψη", "Μόνο υπεύθυνοι εργαστηρίου ή διαχειριστές μπορούν να απορρίψουν αιτήσεις.");
+        if (!canReview(selectedRequest)) {
+            FxDialogs.warn("Απόρριψη", "Μπορείτε να απορρίψετε μόνο αιτήματα που απευθύνονται σε εσάς "
+                    + "(ή αιτήματα που διαχειρίζεστε ως υπεύθυνος εργαστηρίου/διαχειριστής).");
             return;
         }
         Optional<String> note = FxDialogs.prompt("Απόρριψη αιτήματος #" + selectedRequest.getReportId(),
@@ -449,8 +458,9 @@ public class RequestsMovementsController implements PayloadAware {
             FxDialogs.info("Έγκριση", "Επιλέξτε αίτηση.");
             return;
         }
-        if (!canReview()) {
-            FxDialogs.warn("Έγκριση", "Μόνο υπεύθυνοι εργαστηρίου ή διαχειριστές μπορούν να εγκρίνουν αιτήσεις.");
+        if (!canReview(selectedRequest)) {
+            FxDialogs.warn("Έγκριση", "Μπορείτε να εγκρίνετε μόνο αιτήματα που απευθύνονται σε εσάς "
+                    + "(ή αιτήματα που διαχειρίζεστε ως υπεύθυνος εργαστηρίου/διαχειριστής).");
             return;
         }
         Integer reportId = selectedRequest.getReportId();
@@ -522,19 +532,57 @@ public class RequestsMovementsController implements PayloadAware {
         Button[] tabs = {btnTabAll, btnTabIncoming, btnTabSent, btnTabShortage};
         Tab[] values = {Tab.ALL, Tab.INCOMING, Tab.SENT, Tab.SHORTAGE};
         for (int i = 0; i < tabs.length; i++) {
-            if (tabs[i] == null) {
+            Button tab = tabs[i];
+            if (tab == null) {
                 continue;
             }
-            tabs[i].getStyleClass().remove("active");
-            if (values[i] == activeTab) {
-                tabs[i].getStyleClass().add("active");
+            boolean active = values[i] == activeTab;
+            // Το CSS έχει .tab-active / .tab-count-active. Το "active" είναι παλιό.
+            tab.getStyleClass().remove("active");
+            tab.getStyleClass().remove("tab-active");
+            if (active) {
+                tab.getStyleClass().add("tab-active");
+            }
+            Label count = tabCountLabel(tab);
+            if (count != null) {
+                count.getStyleClass().remove("tab-count-active");
+                if (active) {
+                    count.getStyleClass().add("tab-count-active");
+                }
             }
         }
     }
 
+    /** Ξαναγράφει τα νούμερα στα badges. */
+    private void refreshTabCounts() {
+        Integer roomScope = SessionContext.isProfessor() ? SessionContext.getRoomId() : null;
+        RequestTabCounts counts = requestService.countTabs(SessionContext.getUserId(), roomScope);
+        setTabCount(btnTabAll, counts.all());
+        setTabCount(btnTabIncoming, counts.incoming());
+        setTabCount(btnTabSent, counts.sent());
+        setTabCount(btnTabShortage, counts.shortage());
+    }
+
+    private static void setTabCount(Button tab, long count) {
+        Label label = tabCountLabel(tab);
+        if (label != null) {
+            label.setText(Formatters.number(count));
+        }
+    }
+
+    /** Το Label του badge μέσα στο graphic του tab. */
+    private static Label tabCountLabel(Button tab) {
+        if (tab == null) {
+            return null;
+        }
+        return tab.getGraphic() instanceof Label label ? label : null;
+    }
+
     private String describeScope() {
         return switch (activeTab) {
-            case ALL -> "Όλες οι αιτήσεις";
+            case ALL -> SessionContext.isProfessor() && SessionContext.getRoomId() != null
+                    ? "Αιτήσεις για την αίθουσα " + SessionContext.getRoomLabel()
+                    : "Όλες οι αιτήσεις";
             case INCOMING -> "Εισερχόμενες προς εμένα";
             case SENT -> "Απεσταλμένες από εμένα";
             case SHORTAGE -> "Αιτήματα έλλειψης (UNIVERSITY_SHORTAGE)";
@@ -549,8 +597,24 @@ public class RequestsMovementsController implements PayloadAware {
         return Labels.statusOf(value);
     }
 
-    private boolean canReview() {
-        return SessionContext.isLabManager() || SessionContext.isAdmin();
+    /**
+     * Αν ο χρήστης μπορεί να εγκρίνει/απορρίψει αυτή την αίτηση.
+     * ADMIN/LAB_MANAGER: όλα. PROFESSOR: μόνο όσα έχουν αυτόν recipient.
+     */
+    private boolean canReview(ReportRequest request) {
+        if (request == null) {
+            return false;
+        }
+        if (SessionContext.isAdmin() || SessionContext.isLabManager()) {
+            return true;
+        }
+        if (!SessionContext.isProfessor()) {
+            return false;
+        }
+        Integer userId = SessionContext.getUserId();
+        Integer recipientId = request.getRecipient() == null
+                ? null : request.getRecipient().getUserId();
+        return userId != null && userId.equals(recipientId);
     }
 
     private int availableStock(RequestItem item) {

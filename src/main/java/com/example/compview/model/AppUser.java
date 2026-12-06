@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -14,8 +15,9 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 
 /**
- * Table {@code app_user(user_id, dept_id, registry_number, first_name,
- * last_name, username, password_hash, role)}.
+ * Πίνακας app_user.
+ * Το department είναι LAZY. Όπου χρειάζεται (π.χ. λίστες χρηστών) κάνουμε
+ * left join fetch u.department.
  */
 @Entity
 @Table(name = "app_user")
@@ -28,7 +30,7 @@ public class AppUser implements Serializable {
     @Column(name = "user_id")
     private Integer userId;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dept_id")
     private Department department;
 

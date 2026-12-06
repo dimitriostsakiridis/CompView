@@ -1,5 +1,6 @@
 package com.example.compview.service;
 
+import com.example.compview.model.AppUser;
 import com.example.compview.model.Department;
 import com.example.compview.model.Room;
 import com.example.compview.util.HibernateUtil;
@@ -55,6 +56,29 @@ public class RoomService {
                         + "left join fetch r.responsibleUser "
                         + "where 1=1",
                 Room.class, where));
+    }
+
+    /**
+     * Ο υπεύθυνος της αίθουσας (room.responsible_user_id), διαβασμένος από τη βάση.
+     * Το χρησιμοποιεί η φόρμα αίτησης: όταν διαλέγουμε αίθουσα προέλευσης, ο
+     * παραλήπτης γίνεται ο υπεύθυνός της.
+     *
+     * @return ο υπεύθυνος ή null αν η αίθουσα δεν έχει
+     */
+    public AppUser findResponsibleUser(Integer roomId) {
+        if (roomId == null) {
+            return null;
+        }
+        return HibernateUtil.read(session -> session.createQuery(
+                        "select u from Room r join r.responsibleUser u "
+                                + "where r.roomId = :roomId",
+                        AppUser.class)
+                .setParameter("roomId", roomId)
+                .setMaxResults(1)
+                .getResultList()
+                .stream()
+                .findFirst()
+                .orElse(null));
     }
 
     /** Το πρώτο τμήμα (το seed έχει ένα) — χρησιμοποιείται για τη λίστα ελλείψεων. */

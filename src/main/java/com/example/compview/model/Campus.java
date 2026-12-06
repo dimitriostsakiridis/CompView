@@ -2,6 +2,7 @@ package com.example.compview.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -13,7 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Table {@code campus(campus_id, name, location)}.
+ * Πίνακας campus.
+ * Τα departments είναι LAZY και δεν διαβάζονται εκτός session.
  */
 @Entity
 @Table(name = "campus")
@@ -32,7 +34,7 @@ public class Campus implements Serializable {
     @Column(name = "location", length = 255)
     private String location;
 
-    @OneToMany(mappedBy = "campus")
+    @OneToMany(mappedBy = "campus", fetch = FetchType.LAZY)
     private List<Department> departments = new ArrayList<>();
 
     public Campus() {

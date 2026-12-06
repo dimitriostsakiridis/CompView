@@ -56,7 +56,7 @@ public final class FxDialogs {
         return dialog.showAndWait();
     }
 
-    /** Ζητά θετικό ακέραιο· επαναλαμβάνει μέχρι να δοθεί έγκυρη τιμή ή ακύρωση. */
+    /** Ζητά θετικό ακέραιο. Επαναλαμβάνει μέχρι να δοθεί έγκυρη τιμή ή ακύρωση. */
     public static OptionalInt promptPositiveInt(String header, String label, int initialValue) {
         while (true) {
             TextInputDialog dialog = new TextInputDialog(String.valueOf(initialValue));

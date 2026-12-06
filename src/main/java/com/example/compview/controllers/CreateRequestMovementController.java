@@ -81,6 +81,13 @@ public class CreateRequestMovementController {
     private final ObservableList<RequestItem> lineItems = FXCollections.observableArrayList();
     private List<Room> rooms = List.of();
     private List<Component> components = List.of();
+    /** Ο υπεύθυνος της αίθουσας προέλευσης, όπως τον βρήκαμε στη βάση. */
+    private AppUser sourceResponsible;
+    /**
+     * Η αίθουσα του καθηγητή, όταν το target είναι κλειδωμένο. null = ελεύθερη
+     * επιλογή (ADMIN ή χρήστης χωρίς αίθουσα).
+     */
+    private Integer lockedTargetRoomId;
 
     @FXML
     private void initialize() {
@@ -121,15 +128,26 @@ public class CreateRequestMovementController {
         for (Room room : rooms) {
             roomLabels.add(room.getRoomCode() + " — " + (room.getName() == null ? "" : room.getName()));
         }
+        Integer ownRoomId = SessionContext.getRoomId();
         if (cmbSourceRoom != null) {
             cmbSourceRoom.setItems(FXCollections.observableArrayList(roomLabels));
-            Integer ownRoomId = SessionContext.getRoomId();
-            if (ownRoomId != null) {
+            // Ο LAB_MANAGER ξεκινά από τη δική του αίθουσα, ο καθηγητής διαλέγει πηγή.
+            if (ownRoomId != null && SessionContext.isLabManager()) {
                 selectRoom(cmbSourceRoom, ownRoomId);
             }
+            // Ο παραλήπτης είναι ο υπεύθυνος της πηγής. Κάθε αλλαγή τον ξαναδιαβάζει.
+            cmbSourceRoom.getSelectionModel().selectedIndexProperty().addListener(
+                    (observable, oldIndex, newIndex) -> applySourceRoomResponsible());
         }
         if (cmbTargetRoom != null) {
             cmbTargetRoom.setItems(FXCollections.observableArrayList(roomLabels));
+            // Ο καθηγητής έχει κλειδωμένο target τη δική του αίθουσα, ο ADMIN διαλέγει.
+            if (ownRoomId != null && SessionContext.isProfessor()) {
+                lockedTargetRoomId = ownRoomId;
+                selectRoom(cmbTargetRoom, ownRoomId);
+            } else {
+                cmbTargetRoom.getSelectionModel().clearSelection();
+            }
         }
 
         List<String> componentLabels = new ArrayList<>();
@@ -142,13 +160,16 @@ public class CreateRequestMovementController {
         }
 
         if (txtRecipient != null) {
-            txtRecipient.setPromptText("username ή ονοματεπώνυμο (κενό → ADMIN)");
+            // Καθαρίζουμε το παλιό δείγμα του FXML. Το γεμίζει η πηγή.
+            txtRecipient.clear();
+            txtRecipient.setPromptText("Συμπληρώνεται από την αίθουσα προέλευσης");
         }
         if (txtItemQuantity != null) {
             txtItemQuantity.setText("1");
         }
 
         applyActionRules();
+        applySourceRoomResponsible();
     }
 
     private void applyActionRules() {
@@ -170,10 +191,43 @@ public class CreateRequestMovementController {
             }
         }
         if (cmbTargetRoom != null) {
-            cmbTargetRoom.setDisable(!needsTarget);
+            boolean locked = lockedTargetRoomId != null;
+            cmbTargetRoom.setDisable(!needsTarget || locked);
             if (!needsTarget) {
                 cmbTargetRoom.getSelectionModel().clearSelection();
+            } else if (locked) {
+                // Αν χρειάζεται target, ο καθηγητής ξαναπαίρνει την αίθουσά του.
+                selectRoom(cmbTargetRoom, lockedTargetRoomId);
             }
+        }
+    }
+
+    /**
+     * Διαβάζει τον υπεύθυνο της αίθουσας προέλευσης και τον βάζει παραλήπτη.
+     * Καλείται όταν αλλάζει η πηγή. Αν δεν υπάρχει υπεύθυνος, μένει κενό και στο
+     * submit πέφτουμε στον default (ADMIN).
+     */
+    private void applySourceRoomResponsible() {
+        Room source = selectedRoom(cmbSourceRoom, rooms);
+        if (source == null) {
+            sourceResponsible = null;
+            if (txtRecipient != null) {
+                txtRecipient.clear();
+            }
+            return;
+        }
+        try {
+            AppUser responsible = roomService.findResponsibleUser(source.getRoomId());
+            sourceResponsible = responsible;
+            if (txtRecipient != null) {
+                txtRecipient.setText(responsible == null ? "" : Labels.personName(responsible));
+            }
+        } catch (RuntimeException error) {
+            sourceResponsible = null;
+            if (txtRecipient != null) {
+                txtRecipient.clear();
+            }
+            FxDialogs.error("Υπεύθυνος αίθουσας", error);
         }
     }
 
@@ -288,7 +342,10 @@ public class CreateRequestMovementController {
 
         try {
             AppUser recipient;
-            if (recipientText != null && !recipientText.isBlank()) {
+            if (sourceResponsible != null) {
+                // Τον βρήκαμε όταν διαλέξαμε πηγή, δεν ψάχνουμε ξανά με το κείμενο.
+                recipient = sourceResponsible;
+            } else if (recipientText != null && !recipientText.isBlank()) {
                 recipient = authService.findByUsernameOrName(recipientText);
                 if (recipient == null) {
                     FxDialogs.warn("Υποβολή", "Ο παραλήπτης «" + recipientText.strip() + "» δεν βρέθηκε.");

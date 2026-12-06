@@ -3,6 +3,7 @@ package com.example.compview.service;
 import com.example.compview.dto.CreateRequestCommand;
 import com.example.compview.dto.Page;
 import com.example.compview.dto.RequestFilter;
+import com.example.compview.dto.RequestTabCounts;
 import com.example.compview.model.ActionType;
 import com.example.compview.model.AppUser;
 import com.example.compview.model.Component;
@@ -10,6 +11,7 @@ import com.example.compview.model.ReportRequest;
 import com.example.compview.model.RequestItem;
 import com.example.compview.model.RequestStatus;
 import com.example.compview.model.Room;
+import com.example.compview.model.UserRole;
 import com.example.compview.util.AppException;
 import com.example.compview.util.HibernateUtil;
 import com.example.compview.util.Hql;
@@ -24,12 +26,10 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Αιτήσεις ({@code report_request}) και γραμμές τους ({@code request_item}).
- *
- * <p>Η δημιουργία είναι Master-Detail (μία αίτηση + N γραμμές σε μία συναλλαγή), η
- * απόρριψη αλλάζει status (το audit το γράφει ο trigger) και η έγκριση εκτελείται
- * <b>αποκλειστικά</b> μέσω της αποθηκευμένης διαδικασίας
- * {@code process_request_approval}.</p>
+ * Λογική για τις αιτήσεις (report_request) και τις γραμμές τους.
+ * Η δημιουργία γράφει αίτηση + γραμμές μαζί, η απόρριψη αλλάζει μόνο το status
+ * (το audit το γράφει ο trigger) και η έγκριση περνάει από τη διαδικασία
+ * process_request_approval.
  */
 public class RequestService {
 
@@ -48,6 +48,16 @@ public class RequestService {
             where.andIf(filter.status(), "rr.status = :status", "status");
             if (filter.shortageOnly()) {
                 where.and("rr.actionType = :actionType", "actionType", ActionType.UNIVERSITY_SHORTAGE);
+            }
+            if (filter.roomId() != null) {
+                // Μια αίτηση αφορά την αίθουσα αν είναι πηγή ή προορισμός. Το γράφω
+                // με υπο-ερώτημα για να μη χρειαστεί join στο κύριο query.
+                where.and("rr.reportId in ("
+                                + "select rr2.reportId from ReportRequest rr2 "
+                                + "left join rr2.sourceRoom srcRoom "
+                                + "left join rr2.targetRoom tgtRoom "
+                                + "where srcRoom.roomId = :roomId or tgtRoom.roomId = :roomId)",
+                        "roomId", filter.roomId());
             }
             where.andIf(like, "(lower(rr.content) like :like or lower(rr.requester.username) like :like)", "like");
 
@@ -109,6 +119,53 @@ public class RequestService {
 
     public long countPending() {
         return countByStatus(RequestStatus.PENDING);
+    }
+
+    /**
+     * Τα νούμερα των tabs, με ένα query.
+     * All = όλα (ή μόνο της αίθουσας, αν δοθεί roomId), Incoming = εκκρεμή προς τον
+     * χρήστη, Sent = όσα έστειλε, Shortage = εκκρεμή UNIVERSITY_SHORTAGE.
+     */
+    public RequestTabCounts countTabs(Integer userId, Integer roomId) {
+        return HibernateUtil.read(session -> {
+            boolean roomScoped = roomId != null;
+            String allExpression = roomScoped
+                    ? "coalesce(sum(case when src.roomId = :roomId or tgt.roomId = :roomId "
+                      + "then 1 else 0 end), 0)"
+                    : "count(rr)";
+            String joins = " left join rr.recipient rec left join rr.requester req";
+            if (roomScoped) {
+                joins += " left join rr.sourceRoom src left join rr.targetRoom tgt";
+            }
+
+            var query = session.createQuery(
+                            "select " + allExpression + ", "
+                                    + "coalesce(sum(case when rec.userId = :userId "
+                                    + "and rr.status = :pending then 1 else 0 end), 0), "
+                                    + "coalesce(sum(case when req.userId = :userId "
+                                    + "then 1 else 0 end), 0), "
+                                    + "coalesce(sum(case when rr.actionType = :shortage "
+                                    + "and rr.status = :pending then 1 else 0 end), 0) "
+                                    + "from ReportRequest rr" + joins,
+                            Object[].class)
+                    .setParameter("userId", userId)
+                    .setParameter("pending", RequestStatus.PENDING)
+                    .setParameter("shortage", ActionType.UNIVERSITY_SHORTAGE);
+            if (roomScoped) {
+                query.setParameter("roomId", roomId);
+            }
+
+            List<Object[]> rows = query.getResultList();
+            if (rows.isEmpty()) {
+                return new RequestTabCounts(0L, 0L, 0L, 0L);
+            }
+            Object[] row = rows.get(0);
+            return new RequestTabCounts(
+                    Queries.asLong(row[0]),
+                    Queries.asLong(row[1]),
+                    Queries.asLong(row[2]),
+                    Queries.asLong(row[3]));
+        });
     }
 
     public List<ReportRequest> findPending(int limit) {
@@ -175,15 +232,14 @@ public class RequestService {
                 if (component == null) {
                     throw new AppException("Ένα από τα εξαρτήματα της αίτησης δεν βρέθηκε.");
                 }
-                RequestItem item = new RequestItem();
-                item.setComponent(component);
-                item.setQuantity(line.getValue());
-                item.setReportRequest(request);
-                request.getItems().add(item);
+                // addItem συγχρονίζει τη συσχέτιση και το RequestItemId.
+                request.addItem(new RequestItem(null, component, line.getValue()));
             }
 
             session.persist(request);
             session.flush();
+            // Το report_id υπάρχει τώρα, οπότε περνάει και στα ids των γραμμών.
+            request.syncItemIds();
             return request.getReportId();
         });
     }
@@ -193,39 +249,47 @@ public class RequestService {
     // ------------------------------------------------------------------
 
     /**
-     * Έγκριση μέσω {@code CALL process_request_approval(:reportId, :approverId)}.
-     *
-     * <p>Η διαδικασία κλειδώνει την αίτηση ({@code FOR UPDATE}), ελέγχει το απόθεμα
-     * κάθε γραμμής και εκτελεί την κίνηση. Οποιαδήποτε έλλειψη προκαλεί exception
-     * και rollback (τόσο της διαδικασίας όσο και της συναλλαγής του Hibernate).</p>
+     * Εγκρίνει την αίτηση καλώντας τη process_request_approval.
+     * Η διαδικασία κλειδώνει την αίτηση, ελέγχει το απόθεμα και κάνει την κίνηση.
+     * Αν κάτι λείπει, γίνεται rollback σε όλη τη συναλλαγή.
+     * ADMIN/LAB_MANAGER μπορούν για όλα, PROFESSOR μόνο για όσα του έχουν έρθει.
      */
     public void approve(Integer reportId) {
         if (reportId == null) {
             throw new AppException("Επιλέξτε αίτημα προς έγκριση.");
         }
+        SessionContext.requireAnyRole("εγκρίνετε αιτήματα",
+                UserRole.ADMIN, UserRole.LAB_MANAGER, UserRole.PROFESSOR);
         Integer approverId = SessionContext.getUserId();
-        if (approverId == null) {
-            throw new AppException("Δεν υπάρχει ενεργός χρήστης για την έγκριση.");
-        }
         HibernateUtil.withRepeatableRead(session -> {
+            // Ο έλεγχος για τον καθηγητή γίνεται πριν την CALL, στην ίδια συναλλαγή.
+            ReportRequest request = session.find(ReportRequest.class, reportId);
+            if (request == null) {
+                throw new AppException("Το αίτημα δεν βρέθηκε.");
+            }
+            requireReviewScope(request);
             StoredProcedures.approveRequest(session, reportId, approverId);
             return null;
         });
     }
 
     /**
-     * Απόρριψη εκκρεμούς αίτησης. Η σημείωση προστίθεται στο {@code content} (το
-     * schema δεν έχει ξεχωριστή στήλη σχολίου) και ο trigger γράφει το audit row.
+     * Απορρίπτει εκκρεμή αίτηση. Η σημείωση πάει στο content (δεν υπάρχει
+     * ξεχωριστή στήλη) και το audit το γράφει ο trigger. Ίδιοι κανόνες ρόλων με
+     * την approve().
      */
     public Integer reject(Integer reportId, String note) {
         if (reportId == null) {
             throw new AppException("Επιλέξτε αίτημα προς απόρριψη.");
         }
+        SessionContext.requireAnyRole("απορρίψετε αιτήματα",
+                UserRole.ADMIN, UserRole.LAB_MANAGER, UserRole.PROFESSOR);
         return HibernateUtil.write(session -> {
             ReportRequest request = session.find(ReportRequest.class, reportId);
             if (request == null) {
                 throw new AppException("Το αίτημα δεν βρέθηκε.");
             }
+            requireReviewScope(request);
             if (request.getStatus() != RequestStatus.PENDING) {
                 throw new AppException("Μόνο εκκρεμή αιτήματα μπορούν να απορριφθούν "
                         + "(τρέχουσα κατάσταση: " + Labels.status(request.getStatus()) + ").");
@@ -241,7 +305,24 @@ public class RequestService {
         });
     }
 
-    /** «Request Supply» για συγκεκριμένη αίθουσα/εξάρτημα (βλ. {@link InventoryService#requestSupply}). */
+    /**
+     * Ο PROFESSOR μπορεί να εγκρίνει/απορρίψει μόνο αίτημα που έχει αυτόν ως
+     * recipient. ADMIN και LAB_MANAGER δεν έχουν περιορισμό.
+     */
+    private static void requireReviewScope(ReportRequest request) {
+        if (!SessionContext.isProfessor()) {
+            return;
+        }
+        Integer userId = SessionContext.getUserId();
+        Integer recipientId = request.getRecipient() == null
+                ? null : request.getRecipient().getUserId();
+        if (userId == null || !userId.equals(recipientId)) {
+            throw new AppException("Μπορείτε να εγκρίνετε ή να απορρίψετε μόνο αιτήματα "
+                    + "που απευθύνονται σε εσάς.");
+        }
+    }
+
+    /** Καλεί τη check_and_create_shortage για μία αίθουσα/εξάρτημα. */
     public void checkAndCreateShortage(int roomId, int componentId) {
         HibernateUtil.write(session -> {
             StoredProcedures.checkAndCreateShortage(session, roomId, componentId);
@@ -249,35 +330,65 @@ public class RequestService {
         });
     }
 
-    /** Πόσο απόθεμα έχει η αίθουσα προέλευσης για κάθε γραμμή (για το detail pane). */
+    /**
+     * Γράφει πόσο απόθεμα έχει η αίθουσα προέλευσης για κάθε γραμμή.
+     * Όλα διαβάζονται σε ένα read block (αίθουσα, γραμμές, διαθεσιμότητα), χωρίς
+     * πολλαπλά sessions.
+     */
     public String describeSourceStock(ReportRequest request) {
-        if (request == null || request.getSourceRoom() == null || request.getSourceRoom().getRoomId() == null) {
+        if (request == null || request.getReportId() == null) {
             return Labels.EMPTY;
         }
-        List<RequestItem> items = findItems(request.getReportId());
-        if (items.isEmpty()) {
-            return Labels.EMPTY;
-        }
-        List<Integer> componentIds = new ArrayList<>();
-        for (RequestItem item : items) {
-            if (item.getComponent() != null && item.getComponent().getComponentId() != null) {
-                componentIds.add(item.getComponent().getComponentId());
-            }
-        }
-        // Ένα query για όλα τα εξαρτήματα της αίτησης (όχι N+1).
-        Map<Integer, Integer> available = new InventoryService()
-                .availableFor(request.getSourceRoom().getRoomId(), componentIds);
+        Integer reportId = request.getReportId();
 
-        StringBuilder text = new StringBuilder();
-        for (RequestItem item : items) {
-            if (text.length() > 0) {
-                text.append(" · ");
+        return HibernateUtil.read(session -> {
+            Integer sourceRoomId = session.createQuery(
+                            "select rr.sourceRoom.roomId from ReportRequest rr "
+                                    + "where rr.reportId = :reportId",
+                            Integer.class)
+                    .setParameter("reportId", reportId)
+                    .setMaxResults(1)
+                    .getResultList()
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+            if (sourceRoomId == null) {
+                return Labels.EMPTY;
             }
-            Integer componentId = item.getComponent() == null ? null : item.getComponent().getComponentId();
-            text.append(item.getComponent() == null ? Labels.EMPTY : item.getComponent().getComponentCode())
-                    .append(": ").append(available.getOrDefault(componentId, 0));
-        }
-        return text.toString();
+
+            // Ένα query για όλες τις γραμμές της αίτησης (με το εξάρτημά τους).
+            List<RequestItem> items = session.createQuery(
+                            "select ri from RequestItem ri join fetch ri.component c "
+                                    + "where ri.reportRequest.reportId = :reportId "
+                                    + "order by c.componentCode",
+                            RequestItem.class)
+                    .setParameter("reportId", reportId)
+                    .getResultList();
+            if (items.isEmpty()) {
+                return Labels.EMPTY;
+            }
+
+            List<Integer> componentIds = new ArrayList<>();
+            for (RequestItem item : items) {
+                if (item.getComponent() != null && item.getComponent().getComponentId() != null) {
+                    componentIds.add(item.getComponent().getComponentId());
+                }
+            }
+            // Ένα query για τη διαθεσιμότητα όλων των εξαρτημάτων (όχι N+1), στο ίδιο session.
+            Map<Integer, Integer> available =
+                    InventoryService.readAvailability(session, sourceRoomId, componentIds);
+
+            StringBuilder text = new StringBuilder();
+            for (RequestItem item : items) {
+                if (text.length() > 0) {
+                    text.append(" · ");
+                }
+                Integer componentId = item.getComponent() == null ? null : item.getComponent().getComponentId();
+                text.append(item.getComponent() == null ? Labels.EMPTY : item.getComponent().getComponentCode())
+                        .append(": ").append(available.getOrDefault(componentId, 0));
+            }
+            return text.toString();
+        });
     }
 
     // ------------------------------------------------------------------

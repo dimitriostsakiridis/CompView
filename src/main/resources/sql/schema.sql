@@ -1,108 +1,166 @@
 -- ============================================================================
---  compview — reference DDL for the existing PostgreSQL schema
---  File: src/main/resources/sql/schema.sql
---
---  This is a REFERENCE copy of the schema already present in the database.
---  It is not executed by the application; it documents the exact columns the
---  JPA entities (com.example.compview.model) are mapped to.
---
---  The CREATE statements are written with IF NOT EXISTS so the file can also
---  be used to bootstrap an empty database without touching an existing one.
+-- COMPVIEW - PostgreSQL DDL (9 Πίνακες σε 3NF)
+-- Αρχείο: src/main/resources/sql/schema.sql
 -- ============================================================================
 
--- ------------------------------------------------------------------- campus --
-CREATE TABLE IF NOT EXISTS campus (
-    campus_id SERIAL PRIMARY KEY,
+-- Προαιρετικός καθαρισμός για επανεκτέλεση κατά τις δοκιμές:
+-- DROP TABLE IF EXISTS system_log, request_item, report_request, room_inventory, component, room, app_user, department, campus CASCADE;
+
+-- 1. CAMPUS
+CREATE TABLE campus (
+    campus_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name      VARCHAR(150) NOT NULL,
-    location  VARCHAR(255)
+    location  VARCHAR(200)
 );
 
--- --------------------------------------------------------------- department --
-CREATE TABLE IF NOT EXISTS department (
-    dept_id   SERIAL PRIMARY KEY,
-    campus_id INTEGER REFERENCES campus (campus_id),
+-- 2. DEPARTMENT
+CREATE TABLE department (
+    dept_id   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    campus_id INT          NOT NULL,
     name      VARCHAR(150) NOT NULL,
-    code      VARCHAR(20) UNIQUE
+    code      VARCHAR(30)  NOT NULL UNIQUE,
+    CONSTRAINT fk_department_campus
+        FOREIGN KEY (campus_id) REFERENCES campus (campus_id)
+        ON DELETE RESTRICT
 );
 
--- ----------------------------------------------------------------- app_user --
-CREATE TABLE IF NOT EXISTS app_user (
-    user_id         SERIAL PRIMARY KEY,
-    dept_id         INTEGER REFERENCES department (dept_id),
-    registry_number VARCHAR(30) UNIQUE,
-    first_name      VARCHAR(80),
-    last_name       VARCHAR(80),
-    username        VARCHAR(60) NOT NULL UNIQUE,
+-- 3. APP_USER
+CREATE TABLE app_user (
+    user_id         INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    dept_id         INT          NOT NULL,
+    registry_number VARCHAR(30)  NOT NULL UNIQUE,
+    first_name      VARCHAR(100) NOT NULL,
+    last_name       VARCHAR(100) NOT NULL,
+    username        VARCHAR(60)  NOT NULL UNIQUE,
     password_hash   VARCHAR(255) NOT NULL,
-    role            VARCHAR(20) NOT NULL
-                    CHECK (role IN ('PROFESSOR', 'LAB_MANAGER', 'ADMIN'))
+    role            VARCHAR(20)  NOT NULL,
+    CONSTRAINT fk_user_department
+        FOREIGN KEY (dept_id) REFERENCES department (dept_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_user_role
+        CHECK (role IN ('PROFESSOR', 'LAB_MANAGER', 'ADMIN'))
 );
 
--- --------------------------------------------------------------------- room --
-CREATE TABLE IF NOT EXISTS room (
-    room_id             SERIAL PRIMARY KEY,
-    dept_id             INTEGER REFERENCES department (dept_id),
-    responsible_user_id INTEGER REFERENCES app_user (user_id),
-    room_code           VARCHAR(20) NOT NULL UNIQUE,
-    name                VARCHAR(120)
+-- 4. ROOM
+CREATE TABLE room (
+    room_id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    dept_id             INT          NOT NULL,
+    responsible_user_id INT          NOT NULL UNIQUE,
+    room_code           VARCHAR(30)  NOT NULL UNIQUE,
+    name                VARCHAR(150) NOT NULL,
+    CONSTRAINT fk_room_department
+        FOREIGN KEY (dept_id) REFERENCES department (dept_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_room_responsible_user
+        FOREIGN KEY (responsible_user_id) REFERENCES app_user (user_id)
+        ON DELETE RESTRICT
 );
 
--- ---------------------------------------------------------------- component --
-CREATE TABLE IF NOT EXISTS component (
-    component_id   SERIAL PRIMARY KEY,
-    component_code VARCHAR(40) NOT NULL UNIQUE,
+-- 5. COMPONENT
+CREATE TABLE component (
+    component_id   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    component_code VARCHAR(50)  NOT NULL UNIQUE,
     name           VARCHAR(150) NOT NULL,
     description    TEXT,
-    component_type VARCHAR(40)
+    component_type VARCHAR(60)  NOT NULL
 );
 
--- ----------------------------------------------------------- room_inventory --
-CREATE TABLE IF NOT EXISTS room_inventory (
-    room_id        INTEGER NOT NULL REFERENCES room (room_id),
-    component_id   INTEGER NOT NULL REFERENCES component (component_id),
-    total_quantity INTEGER NOT NULL DEFAULT 0,
-    min_threshold  INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (room_id, component_id)
+-- 6. ROOM_INVENTORY (Υλοποίηση M:N Αιθουσών - Εξαρτημάτων)
+CREATE TABLE room_inventory (
+    room_id        INT NOT NULL,
+    component_id   INT NOT NULL,
+    total_quantity INT NOT NULL DEFAULT 0,
+    min_threshold  INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (room_id, component_id),
+    CONSTRAINT fk_inventory_room
+        FOREIGN KEY (room_id) REFERENCES room (room_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_inventory_component
+        FOREIGN KEY (component_id) REFERENCES component (component_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_inventory_quantity
+        CHECK (total_quantity >= 0),
+    CONSTRAINT chk_inventory_threshold
+        CHECK (min_threshold >= 0)
 );
 
--- ----------------------------------------------------------- report_request --
-CREATE TABLE IF NOT EXISTS report_request (
-    report_id     SERIAL PRIMARY KEY,
-    requester_id  INTEGER NOT NULL REFERENCES app_user (user_id),
-    recipient_id  INTEGER REFERENCES app_user (user_id),
-    source_room_id INTEGER REFERENCES room (room_id),
-    target_room_id INTEGER REFERENCES room (room_id),
-    action_type   VARCHAR(30) NOT NULL,
-    content       TEXT,
-    status        VARCHAR(20) NOT NULL DEFAULT 'PENDING'
-                  CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
-    created_at    TIMESTAMP NOT NULL DEFAULT now()
+-- 7. REPORT_REQUEST (Κεφαλίδα Αιτήσεων & Κινήσεων)
+CREATE TABLE report_request (
+    report_id      INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    requester_id   INT         NOT NULL,
+    recipient_id   INT         NOT NULL,
+    source_room_id INT,
+    target_room_id INT,
+    action_type    VARCHAR(30) NOT NULL,
+    content        TEXT,
+    status         VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at     TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_request_requester
+        FOREIGN KEY (requester_id) REFERENCES app_user (user_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_request_recipient
+        FOREIGN KEY (recipient_id) REFERENCES app_user (user_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_request_source_room
+        FOREIGN KEY (source_room_id) REFERENCES room (room_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_request_target_room
+        FOREIGN KEY (target_room_id) REFERENCES room (room_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_request_action_type
+        CHECK (action_type IN (
+            'INTER_ROOM_SUPPLY',
+            'UNIVERSITY_SHORTAGE',
+            'RECEIPT',
+            'DESTRUCTION',
+            'RESERVATION'
+        )),
+    CONSTRAINT chk_request_status
+        CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    CONSTRAINT chk_request_rooms_by_action
+        CHECK (
+            (action_type = 'INTER_ROOM_SUPPLY'
+                AND source_room_id IS NOT NULL
+                AND target_room_id IS NOT NULL
+                AND source_room_id <> target_room_id)
+            OR (action_type IN ('UNIVERSITY_SHORTAGE', 'RECEIPT')
+                AND target_room_id IS NOT NULL)
+            OR (action_type IN ('DESTRUCTION', 'RESERVATION')
+                AND source_room_id IS NOT NULL)
+        )
 );
 
--- -------------------------------------------------------------- request_item --
-CREATE TABLE IF NOT EXISTS request_item (
-    report_id    INTEGER NOT NULL REFERENCES report_request (report_id) ON DELETE CASCADE,
-    component_id INTEGER NOT NULL REFERENCES component (component_id),
-    quantity     INTEGER NOT NULL CHECK (quantity > 0),
-    PRIMARY KEY (report_id, component_id)
+-- 8. REQUEST_ITEM (Γραμμές Εξαρτημάτων Αίτησης - Master-Detail)
+CREATE TABLE request_item (
+    report_id    INT NOT NULL,
+    component_id INT NOT NULL,
+    quantity     INT NOT NULL,
+    PRIMARY KEY (report_id, component_id),
+    CONSTRAINT fk_item_report
+        FOREIGN KEY (report_id) REFERENCES report_request (report_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_item_component
+        FOREIGN KEY (component_id) REFERENCES component (component_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_item_quantity
+        CHECK (quantity > 0)
 );
 
--- ---------------------------------------------------------------- system_log --
-CREATE TABLE IF NOT EXISTS system_log (
-    log_id              BIGSERIAL PRIMARY KEY,
-    report_id           INTEGER REFERENCES report_request (report_id),
-    actor_user_id       INTEGER REFERENCES app_user (user_id),
-    responsible_user_id INTEGER REFERENCES app_user (user_id),
+-- 9. SYSTEM_LOG (Read-only Audit Log — τροφοδοτείται αποκλειστικά από Trigger)
+CREATE TABLE system_log (
+    log_id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    report_id           INT,
+    actor_user_id       INT,
+    responsible_user_id INT,
     action_type         VARCHAR(30),
     old_status          VARCHAR(20),
     new_status          VARCHAR(20),
     details             TEXT,
-    logged_at           TIMESTAMP NOT NULL DEFAULT now()
+    logged_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ------------------------------------------------------------------ indexes --
-CREATE INDEX IF NOT EXISTS idx_room_inventory_component ON room_inventory (component_id);
-CREATE INDEX IF NOT EXISTS idx_report_request_status     ON report_request (status);
-CREATE INDEX IF NOT EXISTS idx_report_request_requester  ON report_request (requester_id);
-CREATE INDEX IF NOT EXISTS idx_system_log_report         ON system_log (report_id);
-CREATE INDEX IF NOT EXISTS idx_system_log_logged_at      ON system_log (logged_at);
+-- Ευρετήρια για ταχύτερη εκτέλεση των δυναμικών ερωτημάτων
+CREATE INDEX idx_report_request_status ON report_request (status);
+CREATE INDEX idx_report_request_action_date ON report_request (action_type, created_at);
+CREATE INDEX idx_report_request_rooms ON report_request (source_room_id, target_room_id);
+CREATE INDEX idx_system_log_logged_at ON system_log (logged_at DESC);

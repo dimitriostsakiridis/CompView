@@ -4,7 +4,7 @@ package com.example.compview.util;
  * Σημείο σύνδεσης για cross-view navigation χωρίς να γνωρίζει το ένα view το άλλο.
  *
  * <p>Ο {@code MainLayoutController} εγγράφεται ως {@link Handler} στο
- * {@code initialize()} του· τα υπόλοιπα views καλούν
+ * {@code initialize()} του. Τα υπόλοιπα views καλούν
  * {@link #go(NavTarget, Object)} (π.χ. «άνοιξε τα αποθέματα της αίθουσας 3»).</p>
  */
 public final class Navigation {

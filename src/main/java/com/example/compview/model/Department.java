@@ -2,6 +2,7 @@ package com.example.compview.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -12,7 +13,8 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 
 /**
- * Table {@code department(dept_id, campus_id, name, code)}.
+ * Πίνακας department.
+ * Το campus είναι LAZY και φορτώνεται με join fetch όπου χρειάζεται.
  */
 @Entity
 @Table(name = "department")
@@ -25,7 +27,7 @@ public class Department implements Serializable {
     @Column(name = "dept_id")
     private Integer departmentId;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "campus_id")
     private Campus campus;
 

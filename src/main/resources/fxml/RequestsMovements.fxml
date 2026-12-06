@@ -61,28 +61,28 @@
                 styleClass="tab, tab-active"
                 contentDisplay="RIGHT" graphicTextGap="8">
             <graphic>
-                <Label text="128" styleClass="tab-count, tab-count-active"/>
+                <Label text="0" styleClass="tab-count, tab-count-active"/>
             </graphic>
         </Button>
 
         <Button fx:id="btnTabIncoming" text="Incoming (To Approve)"
                 styleClass="tab" contentDisplay="RIGHT" graphicTextGap="8">
             <graphic>
-                <Label text="8" styleClass="tab-count"/>
+                <Label text="0" styleClass="tab-count"/>
             </graphic>
         </Button>
 
         <Button fx:id="btnTabSent" text="My Sent Requests"
                 styleClass="tab" contentDisplay="RIGHT" graphicTextGap="8">
             <graphic>
-                <Label text="24" styleClass="tab-count"/>
+                <Label text="0" styleClass="tab-count"/>
             </graphic>
         </Button>
 
         <Button fx:id="btnTabShortage" text="Shortage Alerts"
                 styleClass="tab" contentDisplay="RIGHT" graphicTextGap="8">
             <graphic>
-                <Label text="3" styleClass="tab-count"/>
+                <Label text="0" styleClass="tab-count"/>
             </graphic>
         </Button>
 

@@ -2,6 +2,7 @@ package com.example.compview.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,7 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Table {@code room(room_id, dept_id, responsible_user_id, room_code, name)}.
+ * Πίνακας room.
+ * department/responsibleUser/inventory είναι LAZY. Η λίστα αιθουσών τα φορτώνει
+ * με join fetch, ενώ τα combos χρησιμοποιούν μόνο id/code/name.
  */
 @Entity
 @Table(name = "room")
@@ -28,11 +31,11 @@ public class Room implements Serializable {
     @Column(name = "room_id")
     private Integer roomId;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dept_id")
     private Department department;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "responsible_user_id")
     private AppUser responsibleUser;
 
@@ -42,7 +45,7 @@ public class Room implements Serializable {
     @Column(name = "name", length = 120)
     private String name;
 
-    @OneToMany(mappedBy = "room")
+    @OneToMany(mappedBy = "room", fetch = FetchType.LAZY)
     private List<RoomInventory> inventory = new ArrayList<>();
 
     public Room() {
