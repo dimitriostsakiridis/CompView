@@ -6,7 +6,7 @@
     Root      : StackPane (spec §3.2) hosting the full-page sign-in layout so
                 the view also works as a dimmed overlay later — swap
                 .signin-overlay for a translucent variant in that case.
-    Sections  : brand top bar · centred login card · role presets ·
+    Sections  : brand top bar · centred login card ·
                 legal footer
     Rules     : no layoutX/layoutY, no inline styles, responsive containers
                 only (VBox / HBox / StackPane / Region).
@@ -125,16 +125,6 @@
                        text="Need access? Contact your department administrator."
                        styleClass="login-help" wrapText="true"/>
             </VBox>
-
-            <!-- Role presets (quick pick for the cmbRole field) -->
-            <HBox fx:id="pnlRolePresets" alignment="CENTER" spacing="10">
-                <Button fx:id="btnRoleProfessor" text="Professor"
-                        styleClass="role-preset"/>
-                <Button fx:id="btnRoleLabManager" text="Lab Manager"
-                        styleClass="role-preset"/>
-                <Button fx:id="btnRoleAdmin" text="Admin"
-                        styleClass="role-preset"/>
-            </HBox>
 
             <Label fx:id="lblRoleHint"
                    text="Role and room permissions are assigned by your department."

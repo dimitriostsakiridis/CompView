@@ -38,7 +38,6 @@ public class SignInController {
     @FXML private VBox pnlLoginCard;
     @FXML private VBox pnlLoginHeader;
     @FXML private HBox pnlTopBar;
-    @FXML private HBox pnlRolePresets;
     @FXML private HBox pnlBottomBar;
     @FXML private Label lblBrandWordmark;
     @FXML private Label lblBrandTagline;
@@ -54,9 +53,6 @@ public class SignInController {
     @FXML private Label lblRoleHint;
     @FXML private Label lblAppVersion;
     @FXML private Button btnSignIn;
-    @FXML private Button btnRoleProfessor;
-    @FXML private Button btnRoleLabManager;
-    @FXML private Button btnRoleAdmin;
 
     private static final String STYLESHEET = "/css/styles.css";
 
@@ -83,9 +79,6 @@ public class SignInController {
         if (txtPassword != null) {
             txtPassword.setOnAction(event -> onSignIn());
         }
-        wire(btnRoleProfessor, () -> applyPreset(UserRole.PROFESSOR, "prof.papadopoulos"));
-        wire(btnRoleLabManager, () -> applyPreset(UserRole.LAB_MANAGER, "lab.manager.a"));
-        wire(btnRoleAdmin, () -> applyPreset(UserRole.ADMIN, "admin"));
     }
 
     // ------------------------------------------------------------------
@@ -122,19 +115,6 @@ public class SignInController {
                         + "Οι λογαριασμοί των seed δεδομένων ενεργοποιούνται με την πρώτη επιτυχημένη "
                         + "σύνδεση: το placeholder hash αντικαθίσταται με πραγματικό hash του κωδικού "
                         + "που πληκτρολογήσατε.");
-    }
-
-    private void applyPreset(UserRole role, String username) {
-        if (cmbRole != null) {
-            cmbRole.getSelectionModel().select(Labels.role(role));
-        }
-        if (txtUsername != null) {
-            txtUsername.setText(username);
-        }
-        if (txtPassword != null) {
-            txtPassword.requestFocus();
-        }
-        hideError();
     }
 
     private void updateRoleHint() {
@@ -196,11 +176,5 @@ public class SignInController {
         lblErrorMessage.setText("");
         lblErrorMessage.setVisible(false);
         lblErrorMessage.setManaged(false);
-    }
-
-    private static void wire(Button button, Runnable action) {
-        if (button != null) {
-            button.setOnAction(event -> action.run());
-        }
     }
 }

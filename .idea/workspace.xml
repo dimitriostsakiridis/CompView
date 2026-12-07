@@ -4,22 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="28acc663-aed8-4b05-b9db-1904c77119e3" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/ComponentCatalogController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/ComponentCatalogController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/CreateRequestMovementController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/CreateRequestMovementController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DashboardController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DashboardController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DynSearchReportsController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DynSearchReportsController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RequestsMovementsController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RequestsMovementsController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RoomInventoryController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RoomInventoryController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/dto/LogFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/dto/LogFilter.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/AuthService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/AuthService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/ComponentService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/ComponentService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/DashboardService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/DashboardService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/InventoryService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/InventoryService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/RequestService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/RequestService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/SearchService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/SearchService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Queries.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Queries.java" afterDir="false" />
+    <list default="true" id="28acc663-aed8-4b05-b9db-1904c77119e3" name="Changes" comment="Finalized Commits">
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/SignInController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/SignInController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/fxml/SignIn.fxml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/fxml/SignIn.fxml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -131,7 +118,7 @@
       <workItem from="1796573334438" duration="3173000" />
       <workItem from="1796584526491" duration="1324000" />
       <workItem from="1796586364745" duration="1267000" />
-      <workItem from="1796588702606" duration="4847000" />
+      <workItem from="1796588702606" duration="5307000" />
     </task>
     <task id="LOCAL-00001" summary="FINALIZED COMMIT">
       <option name="closed" value="true" />
@@ -141,7 +128,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796587778261</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="Finalized Commits">
+      <option name="closed" value="true" />
+      <created>1796608279989</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1796608279989</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -161,7 +156,8 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="feat(ui): implement JavaFX views, navigation shell, and stub controllers&#10;&#10;- Update Maven compiler configuration to Java 21 for JPMS module support&#10;- Add 8 FXML views (Dashboard, RoomInventory, ComponentCatalog, RequestsMovements, CreateRequestModal, DynamicSearch, AuditLog, SignIn) and centralized styles.css&#10;- Create MainLayout.fxml shell with sidebar navigation and dynamic contentArea&#10;- Add CONTROLLERS_SPEC.md documenting all fx:id bindings and onAction handlers&#10;- Implement stub controllers, wire screen navigation/modals, and expose controllers package in module-info.java" />
     <MESSAGE value="FINALIZED COMMIT" />
-    <option name="LAST_COMMIT_MESSAGE" value="FINALIZED COMMIT" />
+    <MESSAGE value="Finalized Commits" />
+    <option name="LAST_COMMIT_MESSAGE" value="Finalized Commits" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
