@@ -9,6 +9,7 @@ import com.example.compview.model.RoomInventory;
 import com.example.compview.service.ComponentService;
 import com.example.compview.service.InventoryService;
 import com.example.compview.service.RoomService;
+import com.example.compview.service.SessionContext;
 import com.example.compview.ui.ConcurrencyDemoDialog;
 import com.example.compview.ui.InventoryEditorDialog;
 import com.example.compview.util.CsvExporter;
@@ -234,6 +235,11 @@ public class RoomInventoryController implements PayloadAware {
             private final Button supply = actionButton("Supply");
 
             {
+                // Οι PROFESSOR βλέπουν μόνο το απόθεμα.
+                boolean manage = canManageStock();
+                reserve.setDisable(!manage);
+                destruction.setDisable(!manage);
+                supply.setDisable(!manage);
                 reserve.setOnAction(event -> withSelected(RoomInventoryController.this::reserve));
                 destruction.setOnAction(event -> withSelected(RoomInventoryController.this::recordDestruction));
                 supply.setOnAction(event -> withSelected(RoomInventoryController.this::requestSupply));
@@ -253,19 +259,25 @@ public class RoomInventoryController implements PayloadAware {
         if (tblRoomInventory == null) {
             return;
         }
+        boolean manage = canManageStock();
         MenuItem create = new MenuItem("Νέα καταχώριση αποθέματος…");
+        create.setDisable(!manage);
         create.setOnAction(event -> onCreateInventory());
 
         MenuItem edit = new MenuItem("Επεξεργασία ποσότητας / ορίου…");
+        edit.setDisable(!manage);
         edit.setOnAction(event -> onEditInventory());
 
         MenuItem delete = new MenuItem("Διαγραφή καταχώρισης");
+        delete.setDisable(!manage);
         delete.setOnAction(event -> onDeleteInventory());
 
         MenuItem supply = new MenuItem("Request Supply (έλεγχος έλλειψης)");
+        supply.setDisable(!manage);
         supply.setOnAction(event -> withSelected(this::requestSupply));
 
         MenuItem demo = new MenuItem("Demo: ταυτόχρονη δέσμευση (2 threads)…");
+        demo.setDisable(!manage);
         demo.setOnAction(event -> onConcurrencyDemo());
 
         tblRoomInventory.setContextMenu(new ContextMenu(
@@ -480,7 +492,7 @@ public class RoomInventoryController implements PayloadAware {
             return;
         }
         Optional<InventoryEditorDialog.InventoryForm> form =
-                InventoryEditorDialog.show(window(), rooms, components, null);
+                InventoryEditorDialog.show(window(), editableRooms(), components, null);
         form.ifPresent(value -> {
             try {
                 inventoryService.create(value.roomId(), value.componentId(),
@@ -507,7 +519,7 @@ public class RoomInventoryController implements PayloadAware {
             return;
         }
         Optional<InventoryEditorDialog.InventoryForm> form =
-                InventoryEditorDialog.show(window(), rooms, components, selected);
+                InventoryEditorDialog.show(window(), editableRooms(), components, selected);
         form.ifPresent(value -> {
             try {
                 inventoryService.update(value.roomId(), value.componentId(),
@@ -635,6 +647,21 @@ public class RoomInventoryController implements PayloadAware {
         button.getStyleClass().add("btn-table-action");
         button.setStyle("-fx-font-size: 10px;");
         return button;
+    }
+
+    /** Μόνο ADMIN και LAB_MANAGER αλλάζουν απόθεμα. */
+    private static boolean canManageStock() {
+        return SessionContext.isAdmin() || SessionContext.isLabManager();
+    }
+
+    /** Ο LAB_MANAGER βλέπει/επεξεργάζεται μόνο την αίθουσα του. */
+    private List<Room> editableRooms() {
+        if (SessionContext.isLabManager() && SessionContext.getRoomId() != null) {
+            return rooms.stream()
+                    .filter(room -> SessionContext.getRoomId().equals(room.getRoomId()))
+                    .toList();
+        }
+        return rooms;
     }
 
     private Window window() {

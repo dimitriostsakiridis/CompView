@@ -13,6 +13,7 @@ public record LogFilter(LocalDate from, LocalDate to, Integer actorId, String ac
     }
 
     public LogFilter withPage(int newPage) {
-        return new LogFilter(from, to, actorId, actionType, text, Math.max(0, newPage), pageSize);
+        return new LogFilter(from, to, actorId, actionType, text,
+                Math.max(0, newPage), pageSize);
     }
 }

@@ -32,7 +32,8 @@ public class ComponentService {
      * ({@code exists} / {@code not exists} πάνω στο {@code RoomInventory}).
      */
     public Page<ComponentRow> search(String searchText, String category,
-                                     Availability availability, int pageIndex, int pageSize) {
+                                     Availability availability, Integer roomId,
+                                     int pageIndex, int pageSize) {
         String like = normalizeLike(searchText);
         int page = Math.max(0, pageIndex);
 
@@ -40,12 +41,16 @@ public class ComponentService {
             Hql where = new Hql("");
             where.andIf(like, "(lower(c.name) like :like or lower(c.componentCode) like :like)", "like");
             where.andIf(category, "c.componentType = :category", "category");
+            if (roomId != null) {
+                where.and("exists (select ri.id from RoomInventory ri "
+                        + "where ri.component = c and ri.room.roomId = :roomId)", "roomId", roomId);
+            }
             if (availability == Availability.IN_STOCK) {
                 where.and("exists (select ri.id from RoomInventory ri "
-                        + "where ri.component = c and ri.totalQuantity > 0)");
+                        + "where ri.component = c" + roomClause(roomId) + " and ri.totalQuantity > 0)");
             } else if (availability == Availability.OUT_OF_STOCK) {
                 where.and("not exists (select ri.id from RoomInventory ri "
-                        + "where ri.component = c and ri.totalQuantity > 0)");
+                        + "where ri.component = c" + roomClause(roomId) + " and ri.totalQuantity > 0)");
             }
 
             long total = Queries.count(session,
@@ -54,7 +59,7 @@ public class ComponentService {
                     "select c from Component c where 1=1",
                     Component.class, where, "c.componentCode", page * pageSize, pageSize);
 
-            Map<Integer, long[]> stock = aggregateStock(session, components);
+            Map<Integer, long[]> stock = aggregateStock(session, components, roomId);
             List<ComponentRow> rows = new ArrayList<>(components.size());
             for (Component component : components) {
                 long[] values = stock.getOrDefault(component.getComponentId(), new long[]{0L, 0L});
@@ -62,6 +67,10 @@ public class ComponentService {
             }
             return new Page<>(rows, total, page, pageSize);
         });
+    }
+
+    private static String roomClause(Integer roomId) {
+        return roomId == null ? "" : " and ri.room.roomId = :roomId";
     }
 
     /** Διακριτές κατηγορίες ({@code component_type}) για τα φίλτρα. */
@@ -92,12 +101,15 @@ public class ComponentService {
     }
 
     /** Απόθεμα του εξαρτήματος ανά αίθουσα (πίνακας «Stock by room»). */
-    public List<RoomStock> findStockByComponent(Integer componentId) {
+    public List<RoomStock> findStockByComponent(Integer componentId, Integer roomId) {
         if (componentId == null) {
             return List.of();
         }
         Hql where = new Hql("");
         where.and("c.componentId = :componentId", "componentId", componentId);
+        if (roomId != null) {
+            where.and("r.roomId = :roomId", "roomId", roomId);
+        }
         return HibernateUtil.read(session -> {
             List<RoomStock> rows = new ArrayList<>();
             List<Object[]> result = Queries.rows(session,
@@ -207,21 +219,24 @@ public class ComponentService {
     // Helpers
     // ------------------------------------------------------------------
 
-    private Map<Integer, long[]> aggregateStock(Session session, List<Component> components) {
+    private Map<Integer, long[]> aggregateStock(Session session, List<Component> components,
+                                                Integer roomId) {
         Map<Integer, long[]> result = new HashMap<>();
         if (components.isEmpty()) {
             return result;
         }
         List<Integer> ids = components.stream().map(Component::getComponentId).toList();
-        List<Object[]> rows = session.createQuery(
-                        "select ri.component.componentId, count(distinct ri.room.roomId), "
-                                + "coalesce(sum(ri.totalQuantity), 0) "
-                                + "from RoomInventory ri "
-                                + "where ri.component.componentId in :ids "
-                                + "group by ri.component.componentId",
-                        Object[].class)
-                .setParameter("ids", ids)
-                .getResultList();
+        String hql = "select ri.component.componentId, count(distinct ri.room.roomId), "
+                + "coalesce(sum(ri.totalQuantity), 0) "
+                + "from RoomInventory ri "
+                + "where ri.component.componentId in :ids"
+                + (roomId == null ? "" : " and ri.room.roomId = :roomId")
+                + " group by ri.component.componentId";
+        var query = session.createQuery(hql, Object[].class).setParameter("ids", ids);
+        if (roomId != null) {
+            query.setParameter("roomId", roomId);
+        }
+        List<Object[]> rows = query.getResultList();
         for (Object[] row : rows) {
             result.put((Integer) row[0], new long[]{
                     ((Number) row[1]).longValue(),

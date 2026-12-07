@@ -26,20 +26,44 @@ public class DashboardService {
     private final InventoryService inventoryService = new InventoryService();
     private final RequestService requestService = new RequestService();
 
-    public DashboardStats stats(Integer roomId) {
+    public DashboardStats stats(Integer roomId, Integer requestRoomId) {
         Hql inventoryWhere = new Hql("");
         inventoryWhere.andIf(roomId, "ri.room.roomId = :roomId", "roomId");
 
         return HibernateUtil.read(session -> {
-            long totalComponents = session.createQuery(
-                    "select count(c) from Component c", Long.class).getSingleResult();
-            long totalLabs = session.createQuery(
-                    "select count(r) from Room r", Long.class).getSingleResult();
-            long pending = session.createQuery(
-                            "select count(rr) from ReportRequest rr where rr.status = :status",
-                            Long.class)
-                    .setParameter("status", RequestStatus.PENDING)
-                    .getSingleResult();
+            long totalComponents = roomId == null
+                    ? session.createQuery("select count(c) from Component c", Long.class)
+                            .getSingleResult()
+                    : session.createQuery(
+                                    "select count(distinct ri.component.componentId) "
+                                            + "from RoomInventory ri where ri.room.roomId = :roomId",
+                                    Long.class)
+                            .setParameter("roomId", roomId)
+                            .getSingleResult();
+            long totalLabs = roomId == null
+                    ? session.createQuery("select count(r) from Room r", Long.class)
+                            .getSingleResult()
+                    : session.createQuery(
+                                    "select count(r) from Room r where r.roomId = :roomId",
+                                    Long.class)
+                            .setParameter("roomId", roomId)
+                            .getSingleResult();
+            long pending = requestRoomId == null
+                    ? session.createQuery(
+                                    "select count(rr) from ReportRequest rr where rr.status = :status",
+                                    Long.class)
+                            .setParameter("status", RequestStatus.PENDING)
+                            .getSingleResult()
+                    : session.createQuery(
+                                    "select count(distinct rr) from ReportRequest rr "
+                                            + "left join rr.sourceRoom src "
+                                            + "left join rr.targetRoom tgt "
+                                            + "where rr.status = :status "
+                                            + "and (src.roomId = :roomId or tgt.roomId = :roomId)",
+                                    Long.class)
+                            .setParameter("status", RequestStatus.PENDING)
+                            .setParameter("roomId", requestRoomId)
+                            .getSingleResult();
 
             long totalUnits = 0L;
             long lowStock = 0L;
@@ -59,15 +83,24 @@ public class DashboardService {
     }
 
     /** Πρόσφατες κινήσεις ({@code StockMovement}) για τον πίνακα του Dashboard. */
-    public List<StockMovement> recentMovements(int limit) {
+    public List<StockMovement> recentMovements(int limit, Integer roomId) {
         int max = Math.max(1, limit);
+        Hql where = new Hql("");
+        if (roomId != null) {
+            where.and("rr.reportId in ("
+                    + "select rr2.reportId from ReportRequest rr2 "
+                    + "left join rr2.sourceRoom src "
+                    + "left join rr2.targetRoom tgt "
+                    + "where src.roomId = :roomId or tgt.roomId = :roomId)",
+                    "roomId", roomId);
+        }
         return HibernateUtil.read(session -> {
             List<ReportRequest> requests = Queries.list(session,
                     "select rr from ReportRequest rr "
                             + "left join fetch rr.sourceRoom "
                             + "left join fetch rr.targetRoom "
                             + "where 1=1",
-                    ReportRequest.class, new Hql(""),
+                    ReportRequest.class, where,
                     "rr.createdAt desc, rr.reportId desc", 0, max);
             if (requests.isEmpty()) {
                 return List.of();
@@ -89,8 +122,8 @@ public class DashboardService {
     }
 
     /** Αιτήματα που χρειάζονται προσοχή (τα 3 πιο πρόσφατα PENDING). */
-    public List<ReportRequest> requestsNeedingAttention(int limit) {
-        return requestService.findPending(limit);
+    public List<ReportRequest> requestsNeedingAttention(int limit, Integer roomId) {
+        return requestService.findPending(limit, roomId);
     }
 
     public List<RoomInventory> lowStockWatchlist(Integer roomId, int limit) {

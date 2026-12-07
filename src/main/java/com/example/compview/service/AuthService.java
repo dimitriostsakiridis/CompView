@@ -145,8 +145,8 @@ public class AuthService {
         Hql where = new Hql("");
         where.and("u.role = :role", "role", UserRole.ADMIN);
         return HibernateUtil.read(session -> Queries.first(session,
-                "select u from AppUser u left join fetch u.department where 1=1 order by u.userId",
-                AppUser.class, where));
+                "select u from AppUser u left join fetch u.department where 1=1",
+                AppUser.class, where, "u.userId"));
     }
 
     public AppUser findById(Integer userId) {

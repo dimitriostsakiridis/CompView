@@ -3,6 +3,7 @@ package com.example.compview.controllers;
 import com.example.compview.dto.Page;
 import com.example.compview.dto.RequestFilter;
 import com.example.compview.dto.RequestTabCounts;
+import com.example.compview.model.ActionType;
 import com.example.compview.model.ReportRequest;
 import com.example.compview.model.RequestItem;
 import com.example.compview.model.RequestStatus;
@@ -253,9 +254,17 @@ public class RequestsMovementsController implements PayloadAware {
 
     private void reload() {
         RequestStatus status = selectedStatus();
-        // Ο καθηγητής βλέπει μόνο τις αιτήσεις της αίθουσας του στο All.
-        Integer roomScope = activeTab == Tab.ALL && SessionContext.isProfessor()
-                ? SessionContext.getRoomId() : null;
+        // Ο καθηγητής και ο LAB_MANAGER βλέπουν μόνο αιτήσεις της αίθουσας τους.
+        Integer ownRoomId = SessionContext.getRoomId();
+        Integer roomScope = null;
+        if (ownRoomId != null) {
+            if (SessionContext.isLabManager() && (activeTab == Tab.ALL || activeTab == Tab.SHORTAGE)) {
+                roomScope = ownRoomId;
+            } else if (SessionContext.isProfessor()
+                    && (activeTab == Tab.ALL || activeTab == Tab.SHORTAGE)) {
+                roomScope = ownRoomId;
+            }
+        }
         RequestFilter filter = new RequestFilter(
                 activeTab == Tab.SENT ? SessionContext.getUserId() : null,
                 activeTab == Tab.INCOMING ? SessionContext.getUserId() : null,
@@ -434,8 +443,7 @@ public class RequestsMovementsController implements PayloadAware {
             return;
         }
         if (!canReview(selectedRequest)) {
-            FxDialogs.warn("Απόρριψη", "Μπορείτε να απορρίψετε μόνο αιτήματα που απευθύνονται σε εσάς "
-                    + "(ή αιτήματα που διαχειρίζεστε ως υπεύθυνος εργαστηρίου/διαχειριστής).");
+            warnCannotReview("Απόρριψη");
             return;
         }
         Optional<String> note = FxDialogs.prompt("Απόρριψη αιτήματος #" + selectedRequest.getReportId(),
@@ -459,8 +467,7 @@ public class RequestsMovementsController implements PayloadAware {
             return;
         }
         if (!canReview(selectedRequest)) {
-            FxDialogs.warn("Έγκριση", "Μπορείτε να εγκρίνετε μόνο αιτήματα που απευθύνονται σε εσάς "
-                    + "(ή αιτήματα που διαχειρίζεστε ως υπεύθυνος εργαστηρίου/διαχειριστής).");
+            warnCannotReview("Έγκριση");
             return;
         }
         Integer reportId = selectedRequest.getReportId();
@@ -555,7 +562,8 @@ public class RequestsMovementsController implements PayloadAware {
 
     /** Ξαναγράφει τα νούμερα στα badges. */
     private void refreshTabCounts() {
-        Integer roomScope = SessionContext.isProfessor() ? SessionContext.getRoomId() : null;
+        Integer roomScope = (SessionContext.isProfessor() || SessionContext.isLabManager())
+                ? SessionContext.getRoomId() : null;
         RequestTabCounts counts = requestService.countTabs(SessionContext.getUserId(), roomScope);
         setTabCount(btnTabAll, counts.all());
         setTabCount(btnTabIncoming, counts.incoming());
@@ -580,7 +588,8 @@ public class RequestsMovementsController implements PayloadAware {
 
     private String describeScope() {
         return switch (activeTab) {
-            case ALL -> SessionContext.isProfessor() && SessionContext.getRoomId() != null
+            case ALL -> (SessionContext.isProfessor() || SessionContext.isLabManager())
+                    && SessionContext.getRoomId() != null
                     ? "Αιτήσεις για την αίθουσα " + SessionContext.getRoomLabel()
                     : "Όλες οι αιτήσεις";
             case INCOMING -> "Εισερχόμενες προς εμένα";
@@ -598,23 +607,37 @@ public class RequestsMovementsController implements PayloadAware {
     }
 
     /**
-     * Αν ο χρήστης μπορεί να εγκρίνει/απορρίψει αυτή την αίτηση.
-     * ADMIN/LAB_MANAGER: όλα. PROFESSOR: μόνο όσα έχουν αυτόν recipient.
+     * ADMIN βλέπει όλα. PROFESSOR/LAB_MANAGER μόνο όσα έχουν αυτούς recipient.
+     * Τα UNIVERSITY_SHORTAGE (παροχή υλικού) εγκρίνονται μόνο από ADMIN.
      */
     private boolean canReview(ReportRequest request) {
         if (request == null) {
             return false;
         }
-        if (SessionContext.isAdmin() || SessionContext.isLabManager()) {
+        if (SessionContext.isAdmin()) {
             return true;
         }
-        if (!SessionContext.isProfessor()) {
+        if (!SessionContext.isProfessor() && !SessionContext.isLabManager()) {
+            return false;
+        }
+        if (request.getActionType() == ActionType.UNIVERSITY_SHORTAGE) {
             return false;
         }
         Integer userId = SessionContext.getUserId();
         Integer recipientId = request.getRecipient() == null
                 ? null : request.getRecipient().getUserId();
         return userId != null && userId.equals(recipientId);
+    }
+
+    /** Εξηγεί γιατί δεν επιτρέπεται η έγκριση/απόρριψη της επιλεγμένης αίτησης. */
+    private void warnCannotReview(String title) {
+        if (selectedRequest != null
+                && selectedRequest.getActionType() == ActionType.UNIVERSITY_SHORTAGE) {
+            FxDialogs.warn(title, "Τα αιτήματα παροχής υλικού εγκρίνονται μόνο από διαχειριστή.");
+        } else {
+            FxDialogs.warn(title, "Μπορείτε να εγκρίνετε ή να απορρίψετε μόνο αιτήματα "
+                    + "που απευθύνονται σε εσάς.");
+        }
     }
 
     private int availableStock(RequestItem item) {

@@ -182,6 +182,7 @@ public class InventoryService {
      */
     public int reserve(int roomId, int componentId, int units) {
         requireStockManager("δεσμεύσετε απόθεμα");
+        requireOwnRoom(roomId, "δεσμεύσετε απόθεμα");
         requirePositive(units);
         return HibernateUtil.withRepeatableRead(session -> {
             RoomInventory inventory = lockInventory(session, roomId, componentId);
@@ -199,6 +200,7 @@ public class InventoryService {
     /** Καταγράφει καταστροφή μονάδων (ίδιο κλείδωμα/isolation με τη δέσμευση). */
     public int recordDestruction(int roomId, int componentId, int units) {
         requireStockManager("καταγράψετε καταστροφή αποθέματος");
+        requireOwnRoom(roomId, "καταγράψετε καταστροφή αποθέματος");
         requirePositive(units);
         return HibernateUtil.withRepeatableRead(session -> {
             RoomInventory inventory = lockInventory(session, roomId, componentId);
@@ -219,10 +221,14 @@ public class InventoryService {
 
     /**
      * «Request Supply»: καλεί {@code CALL check_and_create_shortage(:roomId, :componentId)}.
+     * Μόνο ADMIN και LAB_MANAGER μπορούν να ζητήσουν παροχή υλικού.
      *
      * @return μήνυμα για το UI που εξηγεί τι έγινε
      */
     public String requestSupply(int roomId, int componentId) {
+        SessionContext.requireAnyRole("ζητήσετε παροχή υλικού",
+                UserRole.ADMIN, UserRole.LAB_MANAGER);
+        requireOwnRoom(roomId, "ζητήσετε παροχή υλικού");
         return HibernateUtil.write(session -> {
             RoomInventory inventory = session.find(RoomInventory.class,
                     new RoomInventoryId(roomId, componentId));
@@ -254,6 +260,7 @@ public class InventoryService {
 
     public void create(int roomId, int componentId, int totalQuantity, int minThreshold) {
         requireStockManager("δημιουργήσετε καταχώριση αποθέματος");
+        requireOwnRoom(roomId, "δημιουργήσετε καταχώριση αποθέματος");
         requireNonNegative(totalQuantity, "Η ποσότητα δεν μπορεί να είναι αρνητική.");
         requireNonNegative(minThreshold, "Το όριο δεν μπορεί να είναι αρνητικό.");
 
@@ -279,6 +286,7 @@ public class InventoryService {
 
     public void update(int roomId, int componentId, int totalQuantity, int minThreshold) {
         requireStockManager("επεξεργαστείτε καταχώριση αποθέματος");
+        requireOwnRoom(roomId, "επεξεργαστείτε καταχώριση αποθέματος");
         requireNonNegative(totalQuantity, "Η ποσότητα δεν μπορεί να είναι αρνητική.");
         requireNonNegative(minThreshold, "Το όριο δεν μπορεί να είναι αρνητικό.");
 
@@ -296,6 +304,7 @@ public class InventoryService {
 
     public void delete(int roomId, int componentId) {
         requireStockManager("διαγράψετε καταχώριση αποθέματος");
+        requireOwnRoom(roomId, "διαγράψετε καταχώριση αποθέματος");
         HibernateUtil.runWrite(session -> {
             RoomInventory inventory = session.find(RoomInventory.class,
                     new RoomInventoryId(roomId, componentId));
@@ -334,6 +343,17 @@ public class InventoryService {
      */
     private static void requireStockManager(String action) {
         SessionContext.requireAnyRole(action, UserRole.ADMIN, UserRole.LAB_MANAGER);
+    }
+
+    /** Ο LAB_MANAGER επιτρέπεται να αλλάξει μόνο τη δική του αίθουσα. */
+    private static void requireOwnRoom(int roomId, String action) {
+        if (!SessionContext.isLabManager()) {
+            return;
+        }
+        Integer ownRoomId = SessionContext.getRoomId();
+        if (ownRoomId == null || !ownRoomId.equals(roomId)) {
+            throw new AppException("Μπορείτε να " + action + " μόνο για την αίθουσα σας.");
+        }
     }
 
     private static void requireNonNegative(int value, String message) {

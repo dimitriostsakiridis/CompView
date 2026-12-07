@@ -4,38 +4,22 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="28acc663-aed8-4b05-b9db-1904c77119e3" name="Changes" comment="feat(ui): implement JavaFX views, navigation shell, and stub controllers&#10;&#10;- Update Maven compiler configuration to Java 21 for JPMS module support&#10;- Add 8 FXML views (Dashboard, RoomInventory, ComponentCatalog, RequestsMovements, CreateRequestModal, DynamicSearch, AuditLog, SignIn) and centralized styles.css&#10;- Create MainLayout.fxml shell with sidebar navigation and dynamic contentArea&#10;- Add CONTROLLERS_SPEC.md documenting all fx:id bindings and onAction handlers&#10;- Implement stub controllers, wire screen navigation/modals, and expose controllers package in module-info.java">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+    <list default="true" id="28acc663-aed8-4b05-b9db-1904c77119e3" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/CONTROLLERS_SPEC.md" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/COURSE_AUDIT_SPEC.md" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/HelloApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/HelloApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/ComponentCatalogController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/ComponentCatalogController.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/CreateRequestMovementController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/CreateRequestMovementController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DashboardController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DashboardController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DynSearchReportsController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/DynSearchReportsController.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RequestsMovementsController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RequestsMovementsController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/dto/RequestFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/dto/RequestFilter.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/AppUser.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/AppUser.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/Campus.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/Campus.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/Department.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/Department.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/ReportRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/ReportRequest.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/RequestItem.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/RequestItem.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/Room.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/Room.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/RoomInventory.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/RoomInventory.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/model/SystemLog.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/model/SystemLog.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RoomInventoryController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/controllers/RoomInventoryController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/dto/LogFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/dto/LogFilter.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/AuthService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/AuthService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/ComponentService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/ComponentService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/DashboardService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/DashboardService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/InventoryService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/InventoryService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/RequestService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/RequestService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/RoomService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/RoomService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/SessionContext.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/SessionContext.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/ui/InventoryEditorDialog.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/ui/InventoryEditorDialog.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/util/FxDialogs.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/util/FxDialogs.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/util/HibernateUtil.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/util/HibernateUtil.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Labels.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Labels.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Navigation.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Navigation.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/fxml/CreateRequestMovement.fxml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/fxml/CreateRequestMovement.fxml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/fxml/RequestsMovements.fxml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/fxml/RequestsMovements.fxml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/hibernate.cfg.xml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/hibernate.cfg.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/sql/procedures_triggers_seed.sql" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/sql/procedures_triggers_seed.sql" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/sql/schema.sql" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/sql/schema.sql" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/service/SearchService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/service/SearchService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Queries.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/example/compview/util/Queries.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -92,7 +76,7 @@
     &quot;git.auto.fetch.suggestion.counter&quot;: &quot;1&quot;,
     &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
     &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
-    &quot;last_opened_file_path&quot;: &quot;D:/Desktop/PROJECTS/UNII/Database technology/CompView/src/main/resources/com/example/compview&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/tsaki/Desktop/DEVCODE/UNIII/Database Technology/alpha/CompView/src/main/resources/sql&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
     &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
     &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
@@ -107,6 +91,7 @@
 }</component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="C:\Users\tsaki\Desktop\DEVCODE\UNIII\Database Technology\alpha\CompView\src\main\resources\sql" />
       <recent name="D:\Desktop\PROJECTS\UNII\Database technology\CompView\src\main\resources\com\example\compview" />
     </key>
   </component>
@@ -145,8 +130,18 @@
       <workItem from="1796293839346" duration="324000" />
       <workItem from="1796573334438" duration="3173000" />
       <workItem from="1796584526491" duration="1324000" />
-      <workItem from="1796586364745" duration="1135000" />
+      <workItem from="1796586364745" duration="1267000" />
+      <workItem from="1796588702606" duration="4847000" />
     </task>
+    <task id="LOCAL-00001" summary="FINALIZED COMMIT">
+      <option name="closed" value="true" />
+      <created>1796587778261</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1796587778261</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -165,7 +160,8 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="feat(ui): implement JavaFX views, navigation shell, and stub controllers&#10;&#10;- Update Maven compiler configuration to Java 21 for JPMS module support&#10;- Add 8 FXML views (Dashboard, RoomInventory, ComponentCatalog, RequestsMovements, CreateRequestModal, DynamicSearch, AuditLog, SignIn) and centralized styles.css&#10;- Create MainLayout.fxml shell with sidebar navigation and dynamic contentArea&#10;- Add CONTROLLERS_SPEC.md documenting all fx:id bindings and onAction handlers&#10;- Implement stub controllers, wire screen navigation/modals, and expose controllers package in module-info.java" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat(ui): implement JavaFX views, navigation shell, and stub controllers&#10;&#10;- Update Maven compiler configuration to Java 21 for JPMS module support&#10;- Add 8 FXML views (Dashboard, RoomInventory, ComponentCatalog, RequestsMovements, CreateRequestModal, DynamicSearch, AuditLog, SignIn) and centralized styles.css&#10;- Create MainLayout.fxml shell with sidebar navigation and dynamic contentArea&#10;- Add CONTROLLERS_SPEC.md documenting all fx:id bindings and onAction handlers&#10;- Implement stub controllers, wire screen navigation/modals, and expose controllers package in module-info.java" />
+    <MESSAGE value="FINALIZED COMMIT" />
+    <option name="LAST_COMMIT_MESSAGE" value="FINALIZED COMMIT" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

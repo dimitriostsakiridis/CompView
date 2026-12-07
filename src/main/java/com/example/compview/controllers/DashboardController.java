@@ -8,6 +8,7 @@ import com.example.compview.model.Room;
 import com.example.compview.model.RoomInventory;
 import com.example.compview.service.DashboardService;
 import com.example.compview.service.RoomService;
+import com.example.compview.service.SessionContext;
 import com.example.compview.util.FxDialogs;
 import com.example.compview.util.Formatters;
 import com.example.compview.util.Labels;
@@ -137,7 +138,11 @@ public class DashboardController {
     private void refresh() {
         try {
             Integer roomId = selectedRoomId();
-            DashboardStats stats = dashboardService.stats(roomId);
+            // Οι κάρτες αποθέματος δείχνουν όποια αίθουσα διαλέξει ο χρήστης.
+            // Ο LAB_MANAGER βλέπει μόνο τα αιτήματα που αφορούν τη δική του αίθουσα.
+            Integer requestRoomId = SessionContext.isLabManager()
+                    ? SessionContext.getRoomId() : roomId;
+            DashboardStats stats = dashboardService.stats(roomId, requestRoomId);
             pendingCount = stats.pendingRequests();
 
             setText(lblTotalComponents, Formatters.number(stats.totalComponents()));
@@ -148,8 +153,8 @@ public class DashboardController {
             setText(lblPendingBadge, Formatters.number(stats.pendingRequests()));
 
             renderDistribution(stats.roomDistribution());
-            renderAttention(dashboardService.requestsNeedingAttention(3));
-            renderMovements(dashboardService.recentMovements(8));
+            renderAttention(dashboardService.requestsNeedingAttention(3, requestRoomId));
+            renderMovements(dashboardService.recentMovements(8, requestRoomId));
             renderLowStock(dashboardService.lowStockWatchlist(roomId, 8));
             setText(lblLowStockRoom, roomId == null
                     ? "Όλες οι αίθουσες"

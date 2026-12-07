@@ -39,7 +39,12 @@ public final class Queries {
     }
 
     public static <T> T first(Session session, String hql, Class<T> type, Hql where) {
-        List<T> rows = list(session, hql, type, where, null, 0, 1);
+        return first(session, hql, type, where, null);
+    }
+
+    public static <T> T first(Session session, String hql, Class<T> type, Hql where,
+                              String orderBy) {
+        List<T> rows = list(session, hql, type, where, orderBy, 0, 1);
         return rows.isEmpty() ? null : rows.get(0);
     }
 

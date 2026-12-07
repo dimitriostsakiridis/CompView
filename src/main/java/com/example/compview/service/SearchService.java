@@ -145,8 +145,13 @@ public class SearchService {
     // ------------------------------------------------------------------
 
     public List<RoomInventory> shortageBelowThreshold(Integer departmentId) {
+        return shortageBelowThreshold(departmentId, null);
+    }
+
+    public List<RoomInventory> shortageBelowThreshold(Integer departmentId, Integer roomId) {
         Hql where = new Hql("");
         where.andIf(departmentId, "r.department.departmentId = :departmentId", "departmentId");
+        where.andIf(roomId, "r.roomId = :roomId", "roomId");
         where.and("ri.totalQuantity < ri.minThreshold");
 
         return HibernateUtil.read(session -> Queries.list(session,

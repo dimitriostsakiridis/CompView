@@ -133,6 +133,11 @@ public class RequestService {
                     ? "coalesce(sum(case when src.roomId = :roomId or tgt.roomId = :roomId "
                       + "then 1 else 0 end), 0)"
                     : "count(rr)";
+            String shortageExpression = roomScoped
+                    ? "coalesce(sum(case when rr.actionType = :shortage and rr.status = :pending "
+                      + "and (src.roomId = :roomId or tgt.roomId = :roomId) then 1 else 0 end), 0)"
+                    : "coalesce(sum(case when rr.actionType = :shortage "
+                      + "and rr.status = :pending then 1 else 0 end), 0)";
             String joins = " left join rr.recipient rec left join rr.requester req";
             if (roomScoped) {
                 joins += " left join rr.sourceRoom src left join rr.targetRoom tgt";
@@ -144,8 +149,7 @@ public class RequestService {
                                     + "and rr.status = :pending then 1 else 0 end), 0), "
                                     + "coalesce(sum(case when req.userId = :userId "
                                     + "then 1 else 0 end), 0), "
-                                    + "coalesce(sum(case when rr.actionType = :shortage "
-                                    + "and rr.status = :pending then 1 else 0 end), 0) "
+                                    + shortageExpression + " "
                                     + "from ReportRequest rr" + joins,
                             Object[].class)
                     .setParameter("userId", userId)
@@ -169,8 +173,20 @@ public class RequestService {
     }
 
     public List<ReportRequest> findPending(int limit) {
+        return findPending(limit, null);
+    }
+
+    public List<ReportRequest> findPending(int limit, Integer roomId) {
         Hql where = new Hql("");
         where.and("rr.status = :status", "status", RequestStatus.PENDING);
+        if (roomId != null) {
+            where.and("rr.reportId in ("
+                    + "select rr2.reportId from ReportRequest rr2 "
+                    + "left join rr2.sourceRoom src "
+                    + "left join rr2.targetRoom tgt "
+                    + "where src.roomId = :roomId or tgt.roomId = :roomId)",
+                    "roomId", roomId);
+        }
         return HibernateUtil.read(session -> Queries.list(session,
                 "select rr from ReportRequest rr "
                         + "left join fetch rr.requester "
@@ -193,6 +209,11 @@ public class RequestService {
      */
     public Integer create(CreateRequestCommand command) {
         validate(command);
+        if (command.actionType() == ActionType.UNIVERSITY_SHORTAGE
+                && !SessionContext.isAdmin() && !SessionContext.isLabManager()) {
+            throw new AppException("Τα αιτήματα παροχής υλικού δημιουργούνται μόνο "
+                    + "από υπεύθυνο εργαστηρίου ή διαχειριστή.");
+        }
         Integer requesterId = command.requesterId() != null
                 ? command.requesterId()
                 : SessionContext.getUserId();
@@ -252,7 +273,8 @@ public class RequestService {
      * Εγκρίνει την αίτηση καλώντας τη process_request_approval.
      * Η διαδικασία κλειδώνει την αίτηση, ελέγχει το απόθεμα και κάνει την κίνηση.
      * Αν κάτι λείπει, γίνεται rollback σε όλη τη συναλλαγή.
-     * ADMIN/LAB_MANAGER μπορούν για όλα, PROFESSOR μόνο για όσα του έχουν έρθει.
+     * ADMIN βλέπει όλα. PROFESSOR/LAB_MANAGER μόνο όσα έχουν αυτούς recipient.
+     * Τα UNIVERSITY_SHORTAGE (παροχή υλικού) εγκρίνονται μόνο από ADMIN.
      */
     public void approve(Integer reportId) {
         if (reportId == null) {
@@ -262,7 +284,6 @@ public class RequestService {
                 UserRole.ADMIN, UserRole.LAB_MANAGER, UserRole.PROFESSOR);
         Integer approverId = SessionContext.getUserId();
         HibernateUtil.withRepeatableRead(session -> {
-            // Ο έλεγχος για τον καθηγητή γίνεται πριν την CALL, στην ίδια συναλλαγή.
             ReportRequest request = session.find(ReportRequest.class, reportId);
             if (request == null) {
                 throw new AppException("Το αίτημα δεν βρέθηκε.");
@@ -275,8 +296,8 @@ public class RequestService {
 
     /**
      * Απορρίπτει εκκρεμή αίτηση. Η σημείωση πάει στο content (δεν υπάρχει
-     * ξεχωριστή στήλη) και το audit το γράφει ο trigger. Ίδιοι κανόνες ρόλων με
-     * την approve().
+     * ξεχωριστή στήλη) και το audit το γράφει ο trigger.
+     * Ίδιοι κανόνες ρόλων με την approve().
      */
     public Integer reject(Integer reportId, String note) {
         if (reportId == null) {
@@ -306,12 +327,16 @@ public class RequestService {
     }
 
     /**
-     * Ο PROFESSOR μπορεί να εγκρίνει/απορρίψει μόνο αίτημα που έχει αυτόν ως
-     * recipient. ADMIN και LAB_MANAGER δεν έχουν περιορισμό.
+     * ADMIN μπορεί να εγκρίνει/απορρίψει τα πάντα. PROFESSOR και LAB_MANAGER
+     * μόνο όσα έχουν αυτούς recipient. Τα αιτήματα παροχής υλικού
+     * (UNIVERSITY_SHORTAGE) τα χειρίζεται μόνο ADMIN.
      */
     private static void requireReviewScope(ReportRequest request) {
-        if (!SessionContext.isProfessor()) {
+        if (SessionContext.isAdmin()) {
             return;
+        }
+        if (request.getActionType() == ActionType.UNIVERSITY_SHORTAGE) {
+            throw new AppException("Τα αιτήματα παροχής υλικού εγκρίνονται μόνο από διαχειριστή.");
         }
         Integer userId = SessionContext.getUserId();
         Integer recipientId = request.getRecipient() == null
@@ -324,6 +349,8 @@ public class RequestService {
 
     /** Καλεί τη check_and_create_shortage για μία αίθουσα/εξάρτημα. */
     public void checkAndCreateShortage(int roomId, int componentId) {
+        SessionContext.requireAnyRole("ζητήσετε παροχή υλικού",
+                UserRole.ADMIN, UserRole.LAB_MANAGER);
         HibernateUtil.write(session -> {
             StoredProcedures.checkAndCreateShortage(session, roomId, componentId);
             return null;

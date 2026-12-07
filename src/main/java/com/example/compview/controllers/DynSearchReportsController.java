@@ -14,6 +14,7 @@ import com.example.compview.model.RoomInventory;
 import com.example.compview.service.ComponentService;
 import com.example.compview.service.RoomService;
 import com.example.compview.service.SearchService;
+import com.example.compview.service.SessionContext;
 import com.example.compview.util.CsvExporter;
 import com.example.compview.util.FxDialogs;
 import com.example.compview.util.Formatters;
@@ -147,6 +148,11 @@ public class DynSearchReportsController {
             cmbSearchRoom.setItems(FXCollections.observableArrayList(labels));
             cmbSearchRoom.getSelectionModel().selectFirst();
             cmbSearchRoom.setOnAction(event -> onExecuteSearch());
+            // Ο LAB_MANAGER βλέπει μόνο την αίθουσα του.
+            if (SessionContext.isLabManager() && SessionContext.getRoomId() != null) {
+                selectRoom(cmbSearchRoom, SessionContext.getRoomId());
+                cmbSearchRoom.setDisable(true);
+            }
         }
 
         if (cmbSearchCategory != null) {
@@ -258,7 +264,11 @@ public class DynSearchReportsController {
         if (dpTo != null) {
             dpTo.setValue(null);
         }
-        selectFirst(cmbSearchRoom);
+        if (SessionContext.isLabManager() && SessionContext.getRoomId() != null) {
+            selectRoom(cmbSearchRoom, SessionContext.getRoomId());
+        } else {
+            selectFirst(cmbSearchRoom);
+        }
         selectFirst(cmbSearchCategory);
         selectFirst(cmbSearchAction);
         selectFirst(cmbSearchStatus);
@@ -471,6 +481,18 @@ public class DynSearchReportsController {
         LocalDate to = dpTo == null ? null : dpTo.getValue();
         return new SearchCriteria(from, to, selectedRoomId(), selectedCategory(),
                 selectedAction(), selectedStatus(), null, pageIndex, PAGE_SIZE);
+    }
+
+    private void selectRoom(ComboBox<String> combo, Integer roomId) {
+        if (combo == null || roomId == null) {
+            return;
+        }
+        for (int i = 0; i < rooms.size(); i++) {
+            if (roomId.equals(rooms.get(i).getRoomId())) {
+                combo.getSelectionModel().select(i + 1);
+                return;
+            }
+        }
     }
 
     private Integer selectedRoomId() {

@@ -110,7 +110,12 @@ public class CreateRequestMovementController {
 
     private void configureForm() {
         if (cmbActionType != null) {
-            cmbActionType.setItems(FXCollections.observableArrayList(Labels.actionTypes()));
+            List<String> actionLabels = new ArrayList<>(Labels.actionTypes());
+            // Τα αιτήματα παροχής υλικού είναι μόνο για LAB_MANAGER/ADMIN.
+            if (SessionContext.isProfessor()) {
+                actionLabels.remove(Labels.action(ActionType.UNIVERSITY_SHORTAGE));
+            }
+            cmbActionType.setItems(FXCollections.observableArrayList(actionLabels));
             cmbActionType.getSelectionModel().select(0);
             cmbActionType.setOnAction(event -> applyActionRules());
         }
@@ -141,8 +146,9 @@ public class CreateRequestMovementController {
         }
         if (cmbTargetRoom != null) {
             cmbTargetRoom.setItems(FXCollections.observableArrayList(roomLabels));
-            // Ο καθηγητής έχει κλειδωμένο target τη δική του αίθουσα, ο ADMIN διαλέγει.
-            if (ownRoomId != null && SessionContext.isProfessor()) {
+            // Ο καθηγητής και ο LAB_MANAGER έχουν κλειδωμένο target τη δική τους αίθουσα.
+            if (ownRoomId != null
+                    && (SessionContext.isProfessor() || SessionContext.isLabManager())) {
                 lockedTargetRoomId = ownRoomId;
                 selectRoom(cmbTargetRoom, ownRoomId);
             } else {
@@ -196,7 +202,7 @@ public class CreateRequestMovementController {
             if (!needsTarget) {
                 cmbTargetRoom.getSelectionModel().clearSelection();
             } else if (locked) {
-                // Αν χρειάζεται target, ο καθηγητής ξαναπαίρνει την αίθουσά του.
+                // Αν χρειάζεται target, ο καθηγητής/LAB_MANAGER ξαναπαίρνει την αίθουσά του.
                 selectRoom(cmbTargetRoom, lockedTargetRoomId);
             }
         }

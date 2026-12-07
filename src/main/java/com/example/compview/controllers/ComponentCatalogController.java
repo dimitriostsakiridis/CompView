@@ -6,6 +6,7 @@ import com.example.compview.dto.Page;
 import com.example.compview.dto.RoomStock;
 import com.example.compview.model.Component;
 import com.example.compview.service.ComponentService;
+import com.example.compview.service.SessionContext;
 import com.example.compview.ui.ComponentEditorDialog;
 import com.example.compview.util.CsvExporter;
 import com.example.compview.util.FxDialogs;
@@ -250,11 +251,16 @@ public class ComponentCatalogController {
         if (tblComponentCatalog == null) {
             return;
         }
+        // Ο κατάλογος είναι κοινός· μόνο ο ADMIN τον αλλάζει.
+        boolean canEdit = SessionContext.isAdmin();
         MenuItem create = new MenuItem("Νέο εξάρτημα…");
+        create.setDisable(!canEdit);
         create.setOnAction(event -> onCreateComponent());
         MenuItem edit = new MenuItem("Επεξεργασία εξαρτήματος…");
+        edit.setDisable(!canEdit);
         edit.setOnAction(event -> onEditComponent());
         MenuItem delete = new MenuItem("Διαγραφή εξαρτήματος");
+        delete.setDisable(!canEdit);
         delete.setOnAction(event -> onDeleteComponent());
         tblComponentCatalog.setContextMenu(new ContextMenu(
                 create, edit, new SeparatorMenuItem(), delete));
@@ -269,7 +275,7 @@ public class ComponentCatalogController {
         Availability availability = selectedAvailability();
         try {
             Page<ComponentRow> page = componentService.search(text, activeCategory, availability,
-                    pageIndex, PAGE_SIZE);
+                    null, pageIndex, PAGE_SIZE);
             totalElements = page.totalElements();
             if (tblComponentCatalog != null) {
                 tblComponentCatalog.setItems(FXCollections.observableArrayList(page.content()));
@@ -337,7 +343,7 @@ public class ComponentCatalogController {
             return;
         }
         try {
-            List<RoomStock> stocks = componentService.findStockByComponent(componentId);
+            List<RoomStock> stocks = componentService.findStockByComponent(componentId, null);
             tblStockByRoom.setItems(FXCollections.observableArrayList(stocks));
             long total = 0L;
             for (RoomStock stock : stocks) {
